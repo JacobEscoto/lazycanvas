@@ -1,4 +1,5 @@
-// Package config hola mundo
+// Package config retrieves the path and configuration file for lazycanvas.
+// It reads, saves, and verifies the configuration format.
 package config
 
 import (
@@ -13,6 +14,9 @@ import (
 	"strings"
 )
 
+// Config represents the app's configuration file,
+// which contains a URL for the institution using the Canvas LMS service,
+// along with an access token for Canvas.
 type Config struct {
 	InstituteURL string `json:"base_url"`
 	Token        string `json:"token,omitempty"`
@@ -87,16 +91,70 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("error unmarshalling JSON: %w", err)
 	}
 	if strings.TrimSpace(cfg.InstituteURL) == "" {
-		return nil, errors.New("the institute URL cannot be empty")
+		return nil, errors.New("the institute's URL cannot be empty")
 	}
 	// checks if the URL is valid
 	if !isValidURL(cfg.InstituteURL) {
-		return nil, errors.New("the institute URL must be valid")
+		return nil, errors.New("the institute's URL must be valid")
 	}
 	if strings.TrimSpace(cfg.Token) == "" {
 		return nil, errors.New("the token cannot be empty")
 	}
 	return &cfg, nil
+}
+
+// Save saves the file to disk in the configuration directory specified by the application.
+func (c *Config) Save() error {
+	if c == nil {
+		return errors.New("the configuration cannot be empty or null")
+	}
+	if strings.TrimSpace(c.InstituteURL) == "" {
+		return errors.New("the institute's URL cannot be empty")
+	}
+	if !isValidURL(c.InstituteURL) {
+		return errors.New("the institute's URL is not valid")
+	}
+	if strings.TrimSpace(c.Token) == "" {
+		return errors.New("the access token cannot be empty")
+	}
+	err := scaffold()
+	if err != nil {
+		return fmt.Errorf("error while saving the configuration file: %w", err)
+	}
+	cfgDir, err := appConfigDir()
+	if err != nil {
+		return fmt.Errorf("error while getting the configuration directory: %w", err)
+	}
+	c.InstituteURL = strings.TrimRight(strings.TrimSpace(c.InstituteURL), "/")
+	c.Token = strings.TrimSpace(c.Token)
+	tempCfgFile := filepath.Join(cfgDir, "config-temp.json")
+	data, err := json.Marshal(c)
+	if err != nil {
+		return fmt.Errorf("error marshalling JSON: %w", err)
+	}
+	writeErr := os.WriteFile(tempCfgFile, data, 0o600)
+	if writeErr != nil {
+		return fmt.Errorf("error writing the data to the file: %w", writeErr)
+	}
+
+	finalCfgFile := filepath.Join(cfgDir, ConfigFile)
+	if fileInfo, err := os.Stat(finalCfgFile); err == nil {
+		if fileInfo.IsDir() {
+			if rmErr := os.Remove(tempCfgFile); rmErr != nil {
+				return fmt.Errorf("configuration file is a directory and failed to remove temporary file: %w", errors.Join(rmErr, err))
+			}
+			return errors.New("the configuration file cannot be a directory")
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("error while getting the file information: %w", err)
+	}
+	if renameErr := os.Rename(tempCfgFile, finalCfgFile); renameErr != nil {
+		if removeErr := os.Remove(tempCfgFile); removeErr != nil {
+			return fmt.Errorf("error saving the configuration file: %w", errors.Join(renameErr, err))
+		}
+		return fmt.Errorf("error saving the configuration file: %w", renameErr)
+	}
+	return nil
 }
 
 // appConfigDir returns the default app configuration directory.
@@ -108,7 +166,7 @@ func appConfigDir() (string, error) {
 	return filepath.Join(configDir, AppDir), nil
 }
 
-// isValidURL checks if the url has valid tags and multiple subdomains
+// isValidURL checks if the url has valid tags and multiple subdomains.
 func isValidURL(u string) bool {
 	parsedURL, err := url.Parse(u)
 	if err != nil || parsedURL.Scheme == "" || parsedURL.Host == "" {
