@@ -1,9 +1,13 @@
 package canvas
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -34,6 +38,46 @@ func NewClient(cfg *config.Config) (*Client, error) {
 	c.HTTPClient = &http.Client{Timeout: time.Second * 15}
 	c.Authorization = "Bearer " + cfg.Token
 	return c, nil
+}
+
+// doRequest sets up the URL, add the token, executes the request, checks the state
+// and decodes the JSON response in `out`.
+// It is helpful for any HTTP request to the Canvas LMS API.
+func (c *Client) doRequest(ctx context.Context, method, endpoint string, query url.Values, out any) error {
+	fullURL := strings.TrimRight(c.BaseURL, "/") + "/" + strings.TrimLeft(endpoint, "/")
+	parsedURL, err := url.Parse(fullURL)
+	if err != nil {
+		return fmt.Errorf("error parsing the request URL %q: %w", endpoint, err)
+	}
+	if len(query) > 0 {
+		parsedURL.RawQuery = query.Encode()
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, parsedURL.String(), nil)
+	if err != nil {
+		return fmt.Errorf("error creating the HTTP request: %w", err)
+	}
+	req.Header.Set("Authorization", c.Authorization)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "LazyCanvas")
+
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("error executing the request to %s: %w", endpoint, err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf("canvas API error (%d) on %s: %s", resp.StatusCode, endpoint, strings.TrimSpace(string(body)))
+	}
+
+	if out != nil {
+		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+			return fmt.Errorf("error decoding JSON response from %s: %w", endpoint, err)
+		}
+	}
+	return nil
 }
 
 // normalizeURL validates that the URL is not empty, add the API path,
