@@ -1,3 +1,4 @@
+// Package cmd defines the root and subcommands for LazyCanvas CLI.
 package cmd
 
 import (
@@ -8,61 +9,72 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// configCmd groups subcommands for managing the local LazyCanvas configuration.
 var configCmd = &cobra.Command{
 	Use:   "config",
-	Short: "Watch, check, and modify the current configuration",
+	Short: "Initialize and validate the local LazyCanvas configuration",
+	Long: `Manage the local configuration file used by LazyCanvas to authenticate
+against your Canvas LMS instance (stored with restricted file permissions).`,
 }
 
+// checkCmd verifies that the configuration file exists and can be loaded correctly.
 var checkCmd = &cobra.Command{
 	Use:   "check",
-	Short: "Check the current configuration",
+	Short: "Validate the current configuration file",
+	Long:  `Verify that the local configuration file exists and contains valid settings without exposing the access token.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfgExists, err := config.HasConfig()
 		if err != nil {
 			return err
 		}
 		if !cfgExists {
-			return errors.New("there is no configuration file. Use config init to start from scratch")
+			return errors.New("no configuration file found; run 'lazycanvas config init' to create one")
 		}
-		_, loadErr := config.Load()
-		if loadErr != nil {
-			return loadErr
+		if _, err := config.Load(); err != nil {
+			return err
 		}
 		fmt.Println("Verification complete. Configuration is valid.")
 		return nil
 	},
 }
 
-type InitParams struct {
-	force         bool
-	configuration config.Config
-}
+var (
+	force bool
+	token string = ""
+	url   string = ""
+)
 
-var initParams = &InitParams{}
-
+// initCmd creates a new configuration file or overwrites an existing one when --force is set.
 var initCmd = &cobra.Command{
 	Use:   "init",
-	Short: "create a configuration file from scratch",
+	Short: "Create or overwrite the local configuration file",
+	Long: `Create a new local configuration file with your Canvas LMS instance URL
+and access token. Use --force to overwrite an existing configuration.`,
+	Example: `  lazycanvas config init --url https://canvas.instructure.com --token <your-token>
+	  lazycanvas config init --url https://canvas.instructure.com --token <new-token> --force`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfgExists, err := config.HasConfig()
 		if err != nil {
 			return err
 		}
-		if !initParams.force && cfgExists {
-			return errors.New("there is an existing configuration file")
+		if !force && cfgExists {
+			return errors.New("configuration file already exists; use --force to overwrite it")
 		}
-		saveErr := initParams.configuration.Save()
-		if saveErr != nil {
-			return fmt.Errorf("failed to save configuration: %w", saveErr)
+		cfg := config.Config{
+			Token:        token,
+			InstituteURL: url,
+		}
+		if err := cfg.Save(); err != nil {
+			return fmt.Errorf("failed to save configuration: %w", err)
 		}
 		return nil
 	},
 }
 
 func init() {
-	initCmd.Flags().StringVar(&initParams.configuration.Token, "token", "", "The access token from the Canvas LMS platform")
-	initCmd.Flags().StringVar(&initParams.configuration.InstituteURL, "url", "", "The institute's URL custom domain")
-	initCmd.Flags().BoolVarP(&initParams.force, "force", "f", false, "Change current configuration")
+	initCmd.Flags().StringVar(&token, "token", "", "Canvas LMS personal access token")
+	initCmd.Flags().StringVar(&url, "url", "", "Base URL of your Canvas LMS instance")
+	initCmd.Flags().BoolVarP(&force, "force", "f", false, "Overwrite the existing configuration file")
 
 	if err := initCmd.MarkFlagRequired("token"); err != nil {
 		panic(err)
