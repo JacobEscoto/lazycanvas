@@ -23,12 +23,8 @@ var checkCmd = &cobra.Command{
 	Short: "Validate the current configuration file",
 	Long:  `Verify that the local configuration file exists and contains valid settings without exposing the access token.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		cfgExists, err := config.HasConfig()
-		if err != nil {
+		if err := requireConfig(); err != nil {
 			return err
-		}
-		if !cfgExists {
-			return errors.New("no configuration file found; run 'lazycanvas config init' to create one")
 		}
 		if _, err := config.Load(); err != nil {
 			return err
@@ -38,12 +34,6 @@ var checkCmd = &cobra.Command{
 	},
 }
 
-var (
-	force bool
-	token string = ""
-	url   string = ""
-)
-
 // initCmd creates a new configuration file or overwrites an existing one when --force is set.
 var initCmd = &cobra.Command{
 	Use:   "init",
@@ -51,13 +41,26 @@ var initCmd = &cobra.Command{
 	Long: `Create a new local configuration file with your Canvas LMS instance URL
 and access token. Use --force to overwrite an existing configuration.`,
 	Example: `  lazycanvas config init --url https://canvas.instructure.com --token <your-token>
-	  lazycanvas config init --url https://canvas.instructure.com --token <new-token> --force`,
+lazycanvas config init --url https://canvas.instructure.com --token <new-token> --force`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		cfgExists, err := config.HasConfig()
+		force, err := cmd.Flags().GetBool("force")
 		if err != nil {
 			return err
 		}
-		if !force && cfgExists {
+		token, err := cmd.Flags().GetString("token")
+		if err != nil {
+			return err
+		}
+		url, err := cmd.Flags().GetString("url")
+		if err != nil {
+			return err
+		}
+
+		exists, err := config.HasConfig()
+		if err != nil {
+			return err
+		}
+		if !force && exists {
 			return errors.New("configuration file already exists; use --force to overwrite it")
 		}
 		cfg := config.Config{
@@ -67,14 +70,19 @@ and access token. Use --force to overwrite an existing configuration.`,
 		if err := cfg.Save(); err != nil {
 			return fmt.Errorf("failed to save configuration: %w", err)
 		}
+		if exists && force {
+			fmt.Fprintln(cmd.OutOrStdout(), "Configuration updated successfully.")
+		} else {
+			fmt.Fprintln(cmd.OutOrStdout(), "Configuration created successfully.")
+		}
 		return nil
 	},
 }
 
 func init() {
-	initCmd.Flags().StringVar(&token, "token", "", "Canvas LMS personal access token")
-	initCmd.Flags().StringVar(&url, "url", "", "Base URL of your Canvas LMS instance")
-	initCmd.Flags().BoolVarP(&force, "force", "f", false, "Overwrite the existing configuration file")
+	initCmd.Flags().String("token", "", "Canvas LMS personal access token")
+	initCmd.Flags().String("url", "", "Base URL of your Canvas LMS instance")
+	initCmd.Flags().BoolP("force", "f", false, "Overwrite the existing configuration file")
 
 	if err := initCmd.MarkFlagRequired("token"); err != nil {
 		panic(err)

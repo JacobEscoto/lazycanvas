@@ -32,7 +32,7 @@ func (c *Client) GetCourses(ctx context.Context) ([]Course, error) {
 // GetCourseByID returns the specific course information by ID.
 func (c *Client) GetCourseByID(ctx context.Context, id int64) (*Course, error) {
 	if id <= 0 {
-		return nil, errors.New("the course ID cannot negative or equal to zero")
+		return nil, errors.New("the course ID cannot be negative or equal to zero")
 	}
 
 	courseEndpoint := fmt.Sprintf("/courses/%d", id)

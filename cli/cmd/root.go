@@ -1,6 +1,11 @@
 package cmd
 
 import (
+	"errors"
+	"fmt"
+
+	"github.com/JacobEscoto/lazycanvas/internal/canvas"
+	"github.com/JacobEscoto/lazycanvas/internal/config"
 	"github.com/spf13/cobra"
 )
 
@@ -15,4 +20,34 @@ Manage your local configuration, inspect active courses, and track upcoming assi
 
 func Execute() error {
 	return rootCmd.Execute()
+}
+
+// requireConfig verifies that the local configuration file exists and returns
+// an error if it is missing or cannot be checked.
+func requireConfig() error {
+	exists, err := config.HasConfig()
+	if err != nil {
+		return fmt.Errorf("failed to check configuration: %w", err)
+	}
+	if !exists {
+		return errors.New("no configuration file found; run 'lazycanvas config init' to create one")
+	}
+	return nil
+}
+
+// newCanvasClient creates a Canvas LMS client, validating that a configuration exists.
+func newCanvasClient() (*canvas.Client, error) {
+	err := requireConfig()
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return nil, fmt.Errorf("failed to load configuration: %w", err)
+	}
+	client, err := canvas.NewClient(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return client, nil
 }
