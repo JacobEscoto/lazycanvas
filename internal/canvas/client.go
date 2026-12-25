@@ -20,6 +20,8 @@ type Client struct {
 	Authorization string
 }
 
+const DefaultTimeout = time.Second * 15
+
 // NewClient creates a client instance using a HTTP client
 // and the configured institution URL.
 func NewClient(cfg *config.Config) (*Client, error) {
@@ -35,7 +37,7 @@ func NewClient(cfg *config.Config) (*Client, error) {
 	}
 	c := &Client{}
 	c.BaseURL = newURL
-	c.HTTPClient = &http.Client{Timeout: time.Second * 15}
+	c.HTTPClient = &http.Client{Timeout: DefaultTimeout}
 	c.Authorization = "Bearer " + cfg.Token
 	return c, nil
 }

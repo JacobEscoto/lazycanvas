@@ -1,3 +1,4 @@
+// Package canvas makes
 package canvas
 
 import (
@@ -17,12 +18,12 @@ type Course struct {
 }
 
 // GetCourses returns the courses to which the user/student is subscribed.
-func (c *Client) GetCourses(ctx context.Context) ([]Course, error) {
+func (c *Client) GetCourses(ctx context.Context) ([]*Course, error) {
 	query := url.Values{}
 	query.Set("enrollment_state", "active")
 	query.Set("per_page", "50")
 
-	var courses []Course
+	var courses []*Course
 	if err := c.doRequest(ctx, http.MethodGet, "/courses", query, &courses); err != nil {
 		return nil, err
 	}

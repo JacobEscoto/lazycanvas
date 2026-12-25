@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/JacobEscoto/lazycanvas/internal/config"
+	"github.com/JacobEscoto/lazycanvas/internal/printing"
 	"github.com/spf13/cobra"
 )
 
@@ -29,7 +30,9 @@ var checkCmd = &cobra.Command{
 		if _, err := config.Load(); err != nil {
 			return err
 		}
-		fmt.Println("Verification complete. Configuration is valid.")
+		if err := printing.InfoMessage(cmd.OutOrStdout(), "Verification complete. Configuration is valid."); err != nil {
+			return err
+		}
 		return nil
 	},
 }
@@ -71,9 +74,13 @@ lazycanvas config init --url https://canvas.instructure.com --token <new-token> 
 			return fmt.Errorf("failed to save configuration: %w", err)
 		}
 		if exists && force {
-			fmt.Fprintln(cmd.OutOrStdout(), "Configuration updated successfully.")
+			if err := printing.SuccessMessage(cmd.OutOrStdout(), "Configuration updated successfully"); err != nil {
+				return err
+			}
 		} else {
-			fmt.Fprintln(cmd.OutOrStdout(), "Configuration created successfully.")
+			if err := printing.SuccessMessage(cmd.OutOrStdout(), "Configuration created successfully."); err != nil {
+				return err
+			}
 		}
 		return nil
 	},

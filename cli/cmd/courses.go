@@ -5,8 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"time"
 
+	"github.com/JacobEscoto/lazycanvas/internal/canvas"
+	"github.com/JacobEscoto/lazycanvas/internal/printing"
 	"github.com/spf13/cobra"
 )
 
@@ -27,15 +28,14 @@ active enrollment filter configured in the client.`,
 		if err != nil {
 			return fmt.Errorf("error creating the client: %w", err)
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 		defer cancel()
 		courses, err := client.GetCourses(ctx)
 		if err != nil {
 			return fmt.Errorf("error getting the list of courses: %w", err)
 		}
-		for _, course := range courses {
-			fmt.Printf("- Course ID: %d | Name: %s | Code: %s", course.ID, course.Name, course.Code)
-			fmt.Println()
+		if err := printing.CoursesTable(cmd.OutOrStdout(), courses...); err != nil {
+			return fmt.Errorf("error printing the table: %w", err)
 		}
 		return nil
 	},
@@ -60,13 +60,15 @@ identifier.`,
 		if err != nil {
 			return fmt.Errorf("error creating the client: %w", err)
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 		defer cancel()
 		course, err := client.GetCourseByID(ctx, id)
 		if err != nil {
 			return fmt.Errorf("error getting the course by its ID: %w", err)
 		}
-		fmt.Printf("ID: %d | Name: %s | Code: %s", course.ID, course.Name, course.Code)
+		if err := printing.CoursesTable(cmd.OutOrStdout(), course); err != nil {
+			return err
+		}
 		return nil
 	},
 }
