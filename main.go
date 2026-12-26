@@ -17,6 +17,8 @@ func main() {
 		Description: "A lightweight desktop client for Canvas LMS",
 		Services: []application.Service{
 			application.NewService(&services.ConfigService{}),
+			application.NewService(&services.CoursesService{}),
+			application.NewService(&services.AssignmentsService{}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
