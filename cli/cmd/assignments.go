@@ -13,12 +13,16 @@ import (
 
 var assignmentsCmd = &cobra.Command{
 	Use:   "assignments",
-	Short: "View assignments from any course",
+	Short: "View and inspect Canvas LMS assignments",
+	Long: `List assignments for a Canvas LMS course or fetch details for a specific 
+assignment by ID using your local configuration.`,
 }
 
 var assignmentsListCmd = &cobra.Command{
 	Use:   "list",
-	Short: "Show all assignments from a specific course",
+	Short: "List assignments for a specific course",
+	Long: `Fetch and display all assignments associated with the specified Canvas
+LMS course, including due dates and submission status.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		client, err := newCanvasClient()
 		if err != nil {
@@ -49,8 +53,10 @@ var assignmentsListCmd = &cobra.Command{
 
 var assignmentsGetCmd = &cobra.Command{
 	Use:   "get <assignment-id>",
-	Short: "Show details for a specific assignment",
-	Args:  cobra.ExactArgs(1),
+	Short: "Fetch details for a single assignment by ID",
+	Long: `Retrieve information for a specific Canvas LMS assignment by its numeric
+identifier and course ID, including due date and submission status.`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		assignmentID, err := strconv.ParseInt(args[0], 10, 64)
 		if err != nil {
