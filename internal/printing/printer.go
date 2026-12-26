@@ -3,6 +3,7 @@
 package printing
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"time"
@@ -60,6 +61,13 @@ func AssignmentsTable(writer io.Writer, assignments ...*canvas.Assignment) error
 		return err
 	}
 	return table.Render()
+}
+
+// JSON writes any value as formatted JSON to writer.
+func JSON(writer io.Writer, data any) error {
+	enc := json.NewEncoder(writer)
+	enc.SetIndent("", "  ")
+	return enc.Encode(data)
 }
 
 // InfoMessage prints a message with the 'INFO' tag.

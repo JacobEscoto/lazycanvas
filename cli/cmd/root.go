@@ -51,3 +51,13 @@ func newCanvasClient() (*canvas.Client, error) {
 	}
 	return client, nil
 }
+
+// wantsJSON reports whether the persistent --json flag is enabled for the command.
+func wantsJSON(cmd *cobra.Command) bool {
+	jsonOut, err := cmd.Flags().GetBool("json")
+	return err == nil && jsonOut
+}
+
+func init() {
+	rootCmd.PersistentFlags().Bool("json", false, "Output raw JSON instead of formatted tables")
+}

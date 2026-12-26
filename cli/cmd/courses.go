@@ -34,10 +34,10 @@ active enrollment filter configured in the client.`,
 		if err != nil {
 			return fmt.Errorf("error getting the list of courses: %w", err)
 		}
-		if err := printing.CoursesTable(cmd.OutOrStdout(), courses...); err != nil {
-			return fmt.Errorf("error printing the table: %w", err)
+		if wantsJSON(cmd) {
+			return printing.JSON(cmd.OutOrStdout(), courses)
 		}
-		return nil
+		return printing.CoursesTable(cmd.OutOrStdout(), courses...)
 	},
 }
 
@@ -66,10 +66,10 @@ identifier.`,
 		if err != nil {
 			return fmt.Errorf("error getting the course by its ID: %w", err)
 		}
-		if err := printing.CoursesTable(cmd.OutOrStdout(), course); err != nil {
-			return err
+		if wantsJSON(cmd) {
+			return printing.JSON(cmd.OutOrStdout(), course)
 		}
-		return nil
+		return printing.CoursesTable(cmd.OutOrStdout(), course)
 	},
 }
 

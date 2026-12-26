@@ -37,14 +37,13 @@ var assignmentsListCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("failed to fetch the list of assignments for %d: %w", courseID, err)
 		}
+		if wantsJSON(cmd) {
+			return printing.JSON(cmd.OutOrStdout(), assignments)
+		}
 		if len(assignments) == 0 {
 			return printing.InfoMessage(cmd.OutOrStdout(), fmt.Sprintf("No assignments found for course %d.", courseID))
 		}
-		if err := printing.AssignmentsTable(cmd.OutOrStdout(), assignments...); err != nil {
-			return fmt.Errorf("failed to print the assignments table: %w", err)
-		}
-
-		return nil
+		return printing.AssignmentsTable(cmd.OutOrStdout(), assignments...)
 	},
 }
 
@@ -78,6 +77,9 @@ var assignmentsGetCmd = &cobra.Command{
 		assignment, err := client.GetAssignmentByID(ctx, courseID, assignmentID)
 		if err != nil {
 			return fmt.Errorf("failed to fetch assignment %d for course %d: %w", assignmentID, courseID, err)
+		}
+		if wantsJSON(cmd) {
+			return printing.JSON(cmd.OutOrStdout(), assignment)
 		}
 		return printing.AssignmentsTable(cmd.OutOrStdout(), assignment)
 	},

@@ -30,10 +30,13 @@ var checkCmd = &cobra.Command{
 		if _, err := config.Load(); err != nil {
 			return err
 		}
-		if err := printing.InfoMessage(cmd.OutOrStdout(), "Verification complete. Configuration is valid."); err != nil {
-			return err
+		if wantsJSON(cmd) {
+			return printing.JSON(cmd.OutOrStdout(), map[string]any{
+				"valid":   true,
+				"message": "Configuration is valid.",
+			})
 		}
-		return nil
+		return printing.InfoMessage(cmd.OutOrStdout(), "Verification complete. Configuration is valid.")
 	},
 }
 

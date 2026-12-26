@@ -74,7 +74,7 @@ func (c *Client) doRequest(ctx context.Context, method, endpoint string, query u
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf("canvas API error (%d) on %s: %s", resp.StatusCode, endpoint, strings.TrimSpace(string(body)))
+		return newAPIError(resp.StatusCode, endpoint, strings.TrimSpace(string(body)))
 	}
 
 	if out != nil {
