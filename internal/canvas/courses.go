@@ -1,4 +1,3 @@
-// Package canvas makes
 package canvas
 
 import (
