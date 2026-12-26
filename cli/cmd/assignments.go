@@ -1,0 +1,92 @@
+package cmd
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+
+	"github.com/JacobEscoto/lazycanvas/internal/canvas"
+	"github.com/JacobEscoto/lazycanvas/internal/printing"
+	"github.com/spf13/cobra"
+)
+
+var assignmentsCmd = &cobra.Command{
+	Use:   "assignments",
+	Short: "View assignments from any course",
+}
+
+var assignmentsListCmd = &cobra.Command{
+	Use:   "list",
+	Short: "Show all assignments from a specific course",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		client, err := newCanvasClient()
+		if err != nil {
+			return fmt.Errorf("failed to create the client: %w", err)
+		}
+		courseID, err := cmd.Flags().GetInt64("course-id")
+		if err != nil {
+			return fmt.Errorf("failed to get the course id flag: %w", err)
+		}
+		if courseID <= 0 {
+			return errors.New("the course ID cannot be negative or equal to zero")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
+		defer cancel()
+		assignments, err := client.GetAssignments(ctx, courseID)
+		if err != nil {
+			return fmt.Errorf("failed to fetch the list of assignments for %d: %w", courseID, err)
+		}
+		if len(assignments) == 0 {
+			return printing.InfoMessage(cmd.OutOrStdout(), fmt.Sprintf("No assignments found for course %d.", courseID))
+		}
+		if err := printing.AssignmentsTable(cmd.OutOrStdout(), assignments...); err != nil {
+			return fmt.Errorf("failed to print the assignments table: %w", err)
+		}
+
+		return nil
+	},
+}
+
+var assignmentsGetCmd = &cobra.Command{
+	Use:   "get <assignment-id>",
+	Short: "Show details for a specific assignment",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		assignmentID, err := strconv.ParseInt(args[0], 10, 64)
+		if err != nil {
+			return fmt.Errorf("failed to parse the assignment ID: %w", err)
+		}
+		if assignmentID <= 0 {
+			return errors.New("the assignment ID cannot be negative or equal to zero")
+		}
+		courseID, err := cmd.Flags().GetInt64("course-id")
+		if err != nil {
+			return fmt.Errorf("failed to get the course id flag: %w", err)
+		}
+		if courseID <= 0 {
+			return errors.New("the course ID cannot be negative or equal to zero")
+		}
+
+		client, err := newCanvasClient()
+		if err != nil {
+			return fmt.Errorf("failed to create the client: %w", err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
+		defer cancel()
+
+		assignment, err := client.GetAssignmentByID(ctx, courseID, assignmentID)
+		if err != nil {
+			return fmt.Errorf("failed to fetch assignment %d for course %d: %w", assignmentID, courseID, err)
+		}
+		return printing.AssignmentsTable(cmd.OutOrStdout(), assignment)
+	},
+}
+
+func init() {
+	assignmentsCmd.PersistentFlags().Int64("course-id", 0, "Show assignment(s) from a specific course")
+	_ = assignmentsCmd.MarkPersistentFlagRequired("course-id")
+	assignmentsCmd.AddCommand(assignmentsListCmd)
+	assignmentsCmd.AddCommand(assignmentsGetCmd)
+	rootCmd.AddCommand(assignmentsCmd)
+}

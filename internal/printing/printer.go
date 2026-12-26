@@ -5,6 +5,7 @@ package printing
 import (
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/JacobEscoto/lazycanvas/internal/canvas"
 	"github.com/olekukonko/tablewriter"
@@ -13,7 +14,6 @@ import (
 const (
 	INFOMSG    = "INFO"
 	WARNMSG    = "WARNING"
-	ERRMSG     = "ERROR"
 	SUCCESSMSG = "SUCCESS"
 )
 
@@ -37,6 +37,31 @@ func CoursesTable(writer io.Writer, courses ...*canvas.Course) error {
 	return table.Render()
 }
 
+// AssignmentsTable prints the list of assignments of a given course in a table format.
+func AssignmentsTable(writer io.Writer, assignments ...*canvas.Assignment) error {
+	table := tablewriter.NewWriter(writer)
+	table.Header([]string{"ID", "Name", "Due At", "Submission", "State"})
+
+	rows := make([][]string, 0, len(assignments))
+	for _, assignment := range assignments {
+		if assignment == nil {
+			continue
+		}
+		rows = append(rows, []string{
+			fmt.Sprintf("%d", assignment.ID),
+			assignment.Name,
+			formatTime(assignment.DueAt),
+			submissionStatus(assignment.Submission),
+			assignment.WorkflowState,
+		})
+	}
+
+	if err := table.Bulk(rows); err != nil {
+		return err
+	}
+	return table.Render()
+}
+
 // InfoMessage prints a message with the 'INFO' tag.
 func InfoMessage(writer io.Writer, message string) error {
 	return printMessageWithBrackets(writer, INFOMSG, message)
@@ -47,17 +72,32 @@ func WarnMessage(writer io.Writer, message string) error {
 	return printMessageWithBrackets(writer, WARNMSG, message)
 }
 
-// ErrorMessage prints a message with the 'ERROR' tag.
-func ErrorMessage(writer io.Writer, message string) error {
-	return printMessageWithBrackets(writer, ERRMSG, message)
-}
-
 // SuccessMessage prints a message with the 'SUCCESS' tag.
 func SuccessMessage(writer io.Writer, message string) error {
 	return printMessageWithBrackets(writer, SUCCESSMSG, message)
 }
 
 func printMessageWithBrackets(writer io.Writer, messageType, message string) error {
-	_, err := fmt.Fprintf(writer, "[%s] %s", messageType, message)
+	_, err := fmt.Fprintf(writer, "[%s] %s\n", messageType, message)
 	return err
+}
+
+func formatTime(t *time.Time) string {
+	if t == nil {
+		return "-"
+	}
+	return t.Local().Format("2006-01-02 15:04")
+}
+
+func submissionStatus(s *canvas.Submission) string {
+	if s == nil || s.WorkflowState == "" {
+		return "unknown"
+	}
+	if s.Missing {
+		return "missing"
+	}
+	if s.Late {
+		return s.WorkflowState + " (late)"
+	}
+	return s.WorkflowState
 }
