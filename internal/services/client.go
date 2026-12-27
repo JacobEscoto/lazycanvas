@@ -1,3 +1,4 @@
+// Package services exposes LazyCanvas domain operations to the Wails frontend.
 package services
 
 import (

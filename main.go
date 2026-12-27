@@ -19,6 +19,7 @@ func main() {
 			application.NewService(&services.ConfigService{}),
 			application.NewService(&services.CoursesService{}),
 			application.NewService(&services.AssignmentsService{}),
+			application.NewService(&services.InboxService{}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

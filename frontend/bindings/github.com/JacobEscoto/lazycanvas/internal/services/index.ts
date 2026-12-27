@@ -4,8 +4,10 @@
 import * as AssignmentsService from "./assignmentsservice.js";
 import * as ConfigService from "./configservice.js";
 import * as CoursesService from "./coursesservice.js";
+import * as InboxService from "./inboxservice.js";
 export {
     AssignmentsService,
     ConfigService,
-    CoursesService
+    CoursesService,
+    InboxService
 };

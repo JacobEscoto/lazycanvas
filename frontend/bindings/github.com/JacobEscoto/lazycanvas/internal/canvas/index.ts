@@ -4,5 +4,6 @@
 export type {
     Assignment,
     Course,
+    InboxItem,
     Submission
 } from "./models.js";

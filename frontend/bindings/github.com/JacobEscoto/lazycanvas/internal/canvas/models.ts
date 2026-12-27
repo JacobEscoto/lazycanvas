@@ -24,6 +24,20 @@ export interface Course {
     "public_description"?: string;
 }
 
+/**
+ * InboxItem represents a unified notification or upcoming event for the student inbox.
+ */
+export interface InboxItem {
+    "id": number;
+    "type": string;
+    "title": string;
+    "message"?: string;
+    "course_id"?: number;
+    "timestamp"?: string | null;
+    "html_url"?: string;
+    "read_state": boolean;
+}
+
 export interface Submission {
     "workflow_state": string;
     "score": number | null;
