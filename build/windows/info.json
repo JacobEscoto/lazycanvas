@@ -1,0 +1,15 @@
+{
+  "fixed": {
+    "file_version": "0.1.0"
+  },
+  "info": {
+    "0409": {
+      "ProductVersion": "0.1.0",
+      "CompanyName": "Jacob Escoto",
+      "FileDescription": "Organize your Canvas LMS studies: manage local configuration, inspect active courses, and track upcoming assignments.",
+      "LegalCopyright": "© 2026, Jacob Escoto",
+      "ProductName": "LazyCanvas",
+      "Comments": "This is a comment"
+    }
+  }
+}
