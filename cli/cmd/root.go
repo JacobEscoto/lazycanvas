@@ -10,7 +10,7 @@ import (
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "lazycanvas",
+	Use:   "lzc",
 	Short: "LazyCanvas is a fast CLI for organizing your studies with Canvas LMS.",
 	Long: `LazyCanvas helps you get organized and boost your productivity in your studies using Canvas LMS.
 Manage your local configuration, inspect active courses, and track upcoming assignments without leaving your shell.`,

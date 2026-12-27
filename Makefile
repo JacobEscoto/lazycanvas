@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := all
 
 BIN_DIR ?= bin
-CLI_BIN := $(BIN_DIR)/lazycli
+CLI_BIN := $(BIN_DIR)/lzc
 
 .PHONY: all build cli gui
 
