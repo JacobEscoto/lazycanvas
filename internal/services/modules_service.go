@@ -9,6 +9,7 @@ import (
 	"github.com/JacobEscoto/lazycanvas/internal/canvas"
 )
 
+// downloadBatchTimeout bounds the total duration of a parallel batch file download.
 const downloadBatchTimeout = 5 * time.Minute
 
 // ModulesService exposes Canvas LMS course module browsing and batch downloads to Wails.
@@ -17,8 +18,9 @@ type ModulesService struct {
 	SelectDir  func() (string, error)
 }
 
-// GetModules returns the modules and resolved file metadata for a given course.
-func (s *ModulesService) GetModules(courseID int64) ([]*canvas.Module, error) {
+// getModules fetches modules and resolved file metadata for courseID using the
+// shared cached client.
+func (s *ModulesService) getModules(courseID int64, forceRefresh bool) ([]*canvas.Module, error) {
 	if courseID <= 0 {
 		return nil, errors.New("course ID must be greater than zero")
 	}
@@ -31,14 +33,24 @@ func (s *ModulesService) GetModules(courseID int64) ([]*canvas.Module, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 	defer cancel()
 
-	modules, err := client.GetModules(ctx, courseID)
+	modules, err := client.GetModules(ctx, courseID, forceRefresh)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch modules for course %d: %w", courseID, err)
 	}
 	return modules, nil
 }
 
-// DownloadFiles downloads the selected files into targetDir
+// GetModules returns the modules and resolved file metadata for a given course, using fresh cached data when available.
+func (s *ModulesService) GetModules(courseID int64) ([]*canvas.Module, error) {
+	return s.getModules(courseID, false)
+}
+
+// RefreshModules bypasses the local cache and fetches fresh modules and file metadata for a given course.
+func (s *ModulesService) RefreshModules(courseID int64) ([]*canvas.Module, error) {
+	return s.getModules(courseID, true)
+}
+
+// DownloadFiles downloads the selected files into targetDir without using the cache.
 func (s *ModulesService) DownloadFiles(files []*canvas.ModuleFile,
 	targetDir string, organizeByModule bool,
 ) ([]canvas.DownloadProgress, error) {
@@ -57,7 +69,7 @@ func (s *ModulesService) DownloadFiles(files []*canvas.ModuleFile,
 	ctx, cancel := context.WithTimeout(context.Background(), downloadBatchTimeout)
 	defer cancel()
 
-	results := client.DownloadFiles(ctx, files, targetDir, organizeByModule, s.OnProgress)
+	results := client.Client().DownloadFiles(ctx, files, targetDir, organizeByModule, s.OnProgress)
 	return results, nil
 }
 

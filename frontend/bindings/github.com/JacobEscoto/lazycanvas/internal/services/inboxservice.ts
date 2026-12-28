@@ -15,15 +15,29 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as canvas$0 from "../canvas/models.js";
 
 /**
- * GetInbox returns combined activity stream notifications and upcoming events.
+ * GetInbox returns combined activity stream notifications and upcoming events, using fresh cached data when available.
  */
 export function GetInbox(): $CancellablePromise<(canvas$0.InboxItem | null)[] | null> {
     return $Call.ByID(3981338513);
 }
 
 /**
- * GetUpcomingEvents returns only upcoming events and assignments due soon.
+ * GetUpcomingEvents returns only upcoming events and assignments due soon, using fresh cached data when available.
  */
 export function GetUpcomingEvents(): $CancellablePromise<(canvas$0.InboxItem | null)[] | null> {
     return $Call.ByID(3083431056);
+}
+
+/**
+ * RefreshInbox bypasses the local cache and fetches fresh inbox notifications and upcoming events.
+ */
+export function RefreshInbox(): $CancellablePromise<(canvas$0.InboxItem | null)[] | null> {
+    return $Call.ByID(4136914312);
+}
+
+/**
+ * RefreshUpcomingEvents bypasses the local cache and fetches fresh upcoming events and assignments due soon.
+ */
+export function RefreshUpcomingEvents(): $CancellablePromise<(canvas$0.InboxItem | null)[] | null> {
+    return $Call.ByID(2549833095);
 }

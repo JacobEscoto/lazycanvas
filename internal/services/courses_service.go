@@ -10,8 +10,8 @@ import (
 // CoursesService exposes Canvas LMS course operations to the Wails frontend.
 type CoursesService struct{}
 
-// GetCourses returns the active courses enrolled by the student.
-func (s *CoursesService) GetCourses() ([]*canvas.Course, error) {
+// getCourses fetches the active courses using the shared cached client.
+func (s *CoursesService) getCourses(forceRefresh bool) ([]*canvas.Course, error) {
 	client, err := loadCanvasClient()
 	if err != nil {
 		return nil, err
@@ -20,15 +20,25 @@ func (s *CoursesService) GetCourses() ([]*canvas.Course, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 	defer cancel()
 
-	courses, err := client.GetCourses(ctx)
+	courses, err := client.GetCourses(ctx, forceRefresh)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch courses: %w", err)
 	}
 	return courses, nil
 }
 
-// GetCourseByID returns metadata for a single course by ID.
-func (s *CoursesService) GetCourseByID(id int64) (*canvas.Course, error) {
+// GetCourses returns the active courses enrolled by the student, using fresh cached data when available.
+func (s *CoursesService) GetCourses() ([]*canvas.Course, error) {
+	return s.getCourses(false)
+}
+
+// RefreshCourses bypasses the local cache and fetches fresh courses from Canvas.
+func (s *CoursesService) RefreshCourses() ([]*canvas.Course, error) {
+	return s.getCourses(true)
+}
+
+// getCourseByID fetches metadata for a single course using the shared cached client.
+func (s *CoursesService) getCourseByID(id int64, forceRefresh bool) (*canvas.Course, error) {
 	client, err := loadCanvasClient()
 	if err != nil {
 		return nil, err
@@ -37,9 +47,19 @@ func (s *CoursesService) GetCourseByID(id int64) (*canvas.Course, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 	defer cancel()
 
-	course, err := client.GetCourseByID(ctx, id)
+	course, err := client.GetCourseByID(ctx, id, forceRefresh)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch course %d: %w", id, err)
 	}
 	return course, nil
+}
+
+// GetCourseByID returns metadata for a single course by ID, using fresh cached data when available.
+func (s *CoursesService) GetCourseByID(id int64) (*canvas.Course, error) {
+	return s.getCourseByID(id, false)
+}
+
+// RefreshCourseByID bypasses the local cache and fetches fresh metadata for a single course by ID.
+func (s *CoursesService) RefreshCourseByID(id int64) (*canvas.Course, error) {
+	return s.getCourseByID(id, true)
 }

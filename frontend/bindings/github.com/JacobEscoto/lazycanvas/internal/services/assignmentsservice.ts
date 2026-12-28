@@ -15,15 +15,29 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as canvas$0 from "../canvas/models.js";
 
 /**
- * GetAssignmentByID returns details for a single assignment within a course.
+ * GetAssignmentByID returns details for a single assignment within a course, using fresh cached data when available.
  */
 export function GetAssignmentByID(courseID: number, assignmentID: number): $CancellablePromise<canvas$0.Assignment | null> {
     return $Call.ByID(3912424220, courseID, assignmentID);
 }
 
 /**
- * GetAssignments returns the assignments for a given course ID.
+ * GetAssignments returns the assignments for a given course ID, using fresh cached data when available.
  */
 export function GetAssignments(courseID: number): $CancellablePromise<(canvas$0.Assignment | null)[] | null> {
     return $Call.ByID(3096214557, courseID);
+}
+
+/**
+ * RefreshAssignmentByID bypasses the local cache and fetches fresh details for a single assignment within a course.
+ */
+export function RefreshAssignmentByID(courseID: number, assignmentID: number): $CancellablePromise<canvas$0.Assignment | null> {
+    return $Call.ByID(1469598319, courseID, assignmentID);
+}
+
+/**
+ * RefreshAssignments bypasses the local cache and fetches fresh assignments for a given course ID.
+ */
+export function RefreshAssignments(courseID: number): $CancellablePromise<(canvas$0.Assignment | null)[] | null> {
+    return $Call.ByID(1887497420, courseID);
 }

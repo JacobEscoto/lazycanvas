@@ -24,6 +24,7 @@ func main() {
 			application.NewService(&services.AssignmentsService{}),
 			application.NewService(&services.InboxService{}),
 			application.NewService(modulesService),
+			application.NewService(&services.CacheService{}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

@@ -15,17 +15,24 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as canvas$0 from "../canvas/models.js";
 
 /**
- * DownloadFiles downloads the selected files into targetDir
+ * DownloadFiles downloads the selected files into targetDir without using the cache.
  */
 export function DownloadFiles(files: (canvas$0.ModuleFile | null)[] | null, targetDir: string, organizeByModule: boolean): $CancellablePromise<canvas$0.DownloadProgress[] | null> {
     return $Call.ByID(3926089863, files, targetDir, organizeByModule);
 }
 
 /**
- * GetModules returns the modules and resolved file metadata for a given course.
+ * GetModules returns the modules and resolved file metadata for a given course, using fresh cached data when available.
  */
 export function GetModules(courseID: number): $CancellablePromise<(canvas$0.Module | null)[] | null> {
     return $Call.ByID(756359965, courseID);
+}
+
+/**
+ * RefreshModules bypasses the local cache and fetches fresh modules and file metadata for a given course.
+ */
+export function RefreshModules(courseID: number): $CancellablePromise<(canvas$0.Module | null)[] | null> {
+    return $Call.ByID(1361413316, courseID);
 }
 
 /**
