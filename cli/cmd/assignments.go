@@ -94,6 +94,8 @@ identifier and course ID, including due date and submission status.`,
 func init() {
 	assignmentsCmd.PersistentFlags().Int64("course-id", 0, "Show assignment(s) from a specific course")
 	_ = assignmentsCmd.MarkPersistentFlagRequired("course-id")
+	_ = assignmentsCmd.RegisterFlagCompletionFunc("course-id", completeCourseIDs)
+	assignmentsGetCmd.ValidArgsFunction = completeAssignmentIDs
 	assignmentsCmd.AddCommand(assignmentsListCmd)
 	assignmentsCmd.AddCommand(assignmentsGetCmd)
 	rootCmd.AddCommand(assignmentsCmd)

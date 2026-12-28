@@ -212,5 +212,8 @@ func init() {
 	filesCmd.Flags().BoolVarP(&filesAll, "all", "a", false, "Download all available files without prompting")
 	filesCmd.Flags().StringVarP(&filesOutDir, "out", "o", "", "Output directory (default: ./downloads)")
 	filesCmd.Flags().BoolVarP(&filesOrganizeModule, "by-module", "m", false, "Organize downloads into subfolders by module")
+
+	_ = filesCmd.RegisterFlagCompletionFunc("course-id", completeCourseIDs)
+	_ = filesCmd.MarkFlagDirname("out")
 	rootCmd.AddCommand(filesCmd)
 }

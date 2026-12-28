@@ -66,5 +66,6 @@ var inboxCmd = &cobra.Command{
 func init() {
 	inboxCmd.Flags().BoolVarP(&inboxUpcoming, "upcoming", "u", false, "Show only upcoming events and assignments due soon")
 	inboxCmd.Flags().StringVarP(&inboxType, "type", "t", "", "Filter by type (graded, announcement, upcoming, message, discussion)")
+	_ = inboxCmd.RegisterFlagCompletionFunc("type", completeInboxTypes)
 	rootCmd.AddCommand(inboxCmd)
 }

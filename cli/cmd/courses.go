@@ -74,6 +74,7 @@ identifier.`,
 }
 
 func init() {
+	getCourseCmd.ValidArgsFunction = completeCourseArg
 	coursesCmd.AddCommand(listCmd)
 	coursesCmd.AddCommand(getCourseCmd)
 	rootCmd.AddCommand(coursesCmd)

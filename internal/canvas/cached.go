@@ -156,3 +156,32 @@ func (c *CachedClient) InvalidateInbox() error {
 func (c *CachedClient) ClearCache() error {
 	return c.store.Clear()
 }
+
+// PeekCourses returns courses currently stored in the local cache without
+// contacting the Canvas API, ignoring TTL expiration. It is intended for
+// non-blocking consumers such as shell completion and works with a nil client.
+func (c *CachedClient) PeekCourses() ([]*Course, error) {
+	if c == nil || c.store == nil {
+		return nil, cache.ErrMiss
+	}
+	courses, _, err := cache.Get[[]*Course](c.store, cacheKeyCourses, cache.CoursesTTL)
+	if err != nil {
+		return nil, err
+	}
+	return courses, nil
+}
+
+// PeekAssignments returns assignments for courseID currently stored in the
+// local cache without contacting the Canvas APIm ignoring TTL expiration.
+// It is intended for non-blocking consumers such as shell completion and works
+// with a nil client.
+func (c *CachedClient) PeekAssignments(courseID int64) ([]*Assignment, error) {
+	if c == nil || c.store == nil {
+		return nil, cache.ErrMiss
+	}
+	assignments, _, err := cache.Get[[]*Assignment](c.store, assignmentsCacheKey(courseID), cache.AssignmentsTTL)
+	if err != nil {
+		return nil, err
+	}
+	return assignments, nil
+}
