@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import {
     PresentationGraphLinear,
     FileSpreadsheetLinear,
@@ -19,19 +19,30 @@
     ModuleFile,
   } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import { formatError } from "./errors";
-  import RefreshButton from "./RefreshButton.svelte";
 
-  let { course }: { course: Course } = $props();
+  let {
+    course,
+    onRefreshReady,
+  }: {
+    course: Course;
+    onRefreshReady?: (
+      refresh: (() => Promise<void>) | null,
+      disabled: boolean,
+    ) => void;
+  } = $props();
 
   let modules = $state<Module[]>([]);
   let expandedModules = $state<Set<number>>(new Set());
   let loading = $state(true);
+  let refreshing = $state(false);
+  let hasLoaded = $state(false);
   let errorMsg = $state("");
   let selectedIds = $state<Set<number>>(new Set());
   let downloading = $state(false);
   let choosingFolder = $state(false);
   let downloadError = $state("");
   let downloadMessage = $state("");
+  let organizeByModule = $state(true);
 
   function cleanModules(data: (Module | null)[] | null): Module[] {
     return (data ?? [])
@@ -52,17 +63,40 @@
     downloadMessage = "";
     try {
       modules = cleanModules(await ModulesService.GetModules(course.id));
+      hasLoaded = true;
       selectedIds = new Set();
       expandedModules = new Set(modules.length > 0 ? [modules[0].id] : []);
     } catch (err) {
       errorMsg = formatError(err, "Failed to load course files");
-      modules = [];
     } finally {
       loading = false;
     }
   }
 
   onMount(load);
+
+  async function handleRefresh() {
+    refreshing = true;
+    errorMsg = "";
+    downloadError = "";
+    downloadMessage = "";
+    try {
+      modules = cleanModules(await ModulesService.RefreshModules(course.id));
+      hasLoaded = true;
+      selectedIds = new Set();
+      expandedModules = new Set(modules.length > 0 ? [modules[0].id] : []);
+    } catch (err) {
+      errorMsg = formatError(err, "Failed to refresh course files");
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  $effect(() => {
+    onRefreshReady?.(handleRefresh, loading || refreshing || downloading);
+  });
+
+  onDestroy(() => onRefreshReady?.(null, true));
 
   function allFiles(): ModuleFile[] {
     return modules.flatMap(moduleFiles).filter((file) => file.downloadable);
@@ -149,7 +183,7 @@
       const progress = await ModulesService.DownloadFiles(
         filesToDownload,
         targetDir,
-        true,
+        organizeByModule,
       );
       const failed = (progress ?? []).filter(
         (item) => item?.status === "failed",
@@ -309,11 +343,25 @@
 
 <section class="files-panel">
   <div class="files-content">
+    {#if errorMsg && hasLoaded}
+      <div class="refresh-error" role="alert">
+        <p>{errorMsg}</p>
+        <button
+          class="retry-btn"
+          type="button"
+          onclick={hasLoaded ? handleRefresh : load}
+          disabled={loading || refreshing}
+        >
+          Try again
+        </button>
+      </div>
+    {/if}
     {#if loading}
+
       <div class="content-state" aria-busy="true" role="status">
         Loading files…
       </div>
-    {:else if errorMsg}
+    {:else if errorMsg && !hasLoaded}
       <div class="content-state error">
         <p>{errorMsg}</p>
         <button class="retry-btn" onclick={load}>Try again</button>
@@ -329,21 +377,24 @@
         </p>
       </div>
     {:else}
-      <div class="modules-list">
+      <ul class="modules-list">
         {#each modules as module (module.id)}
-          <section class="module">
+          <li class="module">
             <div class="module-header">
               <div class="module-check">
-                <input
-                  type="checkbox"
-                  checked={moduleSelected(module)}
-                  indeterminate={modulePartial(module)}
-                  onchange={() => toggleModule(module)}
-                  disabled={moduleFiles(module).filter(
-                    (file) => file.downloadable,
-                  ).length === 0}
-                  aria-label={`Select all files in ${module.name}`}
-                />
+                <label class="module-select">
+                  <input
+                    type="checkbox"
+                    checked={moduleSelected(module)}
+                    indeterminate={modulePartial(module)}
+                    onchange={() => toggleModule(module)}
+                    disabled={moduleFiles(module).filter(
+                      (file) => file.downloadable,
+                    ).length === 0}
+                    aria-label={`Select all files in ${module.name}`}
+                  />
+                  <span class="visually-hidden">Select files in {module.name}</span>
+                </label>
                 <button
                   class="module-toggle"
                   type="button"
@@ -382,38 +433,40 @@
             {#if expandedModules.has(module.id) && moduleFiles(module).length === 0}
               <p class="module-empty">No downloadable files</p>
             {:else if expandedModules.has(module.id)}
-              <div class="file-list">
+              <ul class="file-list">
                 {#each moduleFiles(module).map(fileCard) as card (card.file.id)}
-                  <label class="file-row">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(card.file.id)}
-                      onchange={() => toggleFile(card.file)}
-                      disabled={!card.file.downloadable}
-                    />
-                    <span
-                      class="file-kind"
-                      title={card.file.content_type || card.extension}
-                    >
-                      <card.icon size={20} />
-                      <span class="file-extension">{card.extension}</span>
-                    </span>
-                    <span class="file-info">
-                      <span class="file-name">
-                        {card.file.display_name || card.file.title}
+                  <li class="file-entry">
+                    <label class="file-row">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(card.file.id)}
+                        onchange={() => toggleFile(card.file)}
+                        disabled={!card.file.downloadable}
+                      />
+                      <span
+                        class="file-kind"
+                        title={card.file.content_type || card.extension}
+                      >
+                        <card.icon size={20} />
+                        <span class="file-extension">{card.extension}</span>
                       </span>
-                      {#if card.file.error}
-                        <span class="file-error">{card.file.error}</span>
-                      {/if}
-                    </span>
-                    <span class="file-size">{formatSize(card.file.size)}</span>
-                  </label>
+                      <span class="file-info">
+                        <span class="file-name">
+                          {card.file.display_name || card.file.title}
+                        </span>
+                        {#if card.file.error}
+                          <span class="file-error">{card.file.error}</span>
+                        {/if}
+                      </span>
+                      <span class="file-size">{formatSize(card.file.size)}</span>
+                    </label>
+                  </li>
                 {/each}
-              </div>
+              </ul>
             {/if}
-          </section>
+          </li>
         {/each}
-      </div>
+      </ul>
     {/if}
   </div>
 
@@ -436,15 +489,18 @@
           />
           <span>Select all</span>
         </label>
+        <label class="organize-toggle">
+          <input type="checkbox" bind:checked={organizeByModule} />
+          <span>By module</span>
+        </label>
         <span class="selection-count">
           {selectedFiles.length} selected · {formatSize(selectedSize)}
         </span>
       </div>
 
       <div class="download-actions">
-        <RefreshButton onRefresh={load} inline />
         <button
-          class="download-btn"
+          class={selectedFiles.length > 0 ? "download-btn active" : "download-btn"}
           type="button"
           onclick={download}
           disabled={selectedFiles.length === 0 || downloading}
@@ -474,7 +530,9 @@
 
   .select-all,
   .module-check,
-  .file-row {
+  .module-select,
+  .file-row,
+  .organize-toggle {
     display: flex;
     align-items: center;
     cursor: pointer;
@@ -487,9 +545,30 @@
     min-width: 0;
   }
 
-  .select-all {
+  .select-all,
+  .organize-toggle {
     gap: 0.5rem;
+    min-block-size: 44px;
     white-space: nowrap;
+  }
+
+  .module-select {
+    align-self: stretch;
+    justify-content: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .selection-count {
@@ -497,12 +576,67 @@
   }
 
   input[type="checkbox"] {
-    appearance: auto;
-    width: 18px;
-    height: 18px;
-    flex: 0 0 18px;
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    inline-size: 1rem;
+    aspect-ratio: 1;
+    flex: 0 0 1rem;
     margin: 0;
-    accent-color: var(--accent);
+    border: 1px solid #697386;
+    border-radius: 4px;
+    background: var(--input);
+    cursor: pointer;
+  }
+
+  input[type="checkbox"]::before {
+    content: "";
+    inline-size: 0.3rem;
+    aspect-ratio: 1;
+    border-radius: 1px;
+    background: var(--panel);
+    scale: 0;
+  }
+
+  input[type="checkbox"]:is(:checked, :indeterminate) {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  input[type="checkbox"]:checked::before {
+    scale: 1;
+  }
+
+  input[type="checkbox"]:indeterminate::before {
+    inline-size: 0.2rem;
+    scale: 1;
+  }
+
+  input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  @media (forced-colors: active) {
+    input[type="checkbox"] {
+      forced-color-adjust: none;
+      border-color: ButtonText;
+      background: Canvas;
+    }
+
+    input[type="checkbox"]:is(:checked, :indeterminate) {
+      border-color: Highlight;
+      background: Highlight;
+    }
+
+    input[type="checkbox"]:is(:checked, :indeterminate)::before {
+      background: HighlightText;
+    }
   }
 
   .selection-count,
@@ -524,7 +658,9 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 0 1.5rem;
+    margin: 0;
+    padding: 0.5rem 1.5rem 1.75rem;
+    list-style: none;
     scrollbar-width: none;
   }
 
@@ -533,11 +669,11 @@
   }
 
   .module {
-    padding-bottom: 0.5rem;
+    padding-bottom: 0.25rem;
   }
 
   .module + .module {
-    margin-top: 0.375rem;
+    margin-top: 0.125rem;
   }
 
   .module-header {
@@ -545,7 +681,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    min-height: 52px;
+    min-height: 4rem;
+    border-bottom: 1px solid var(--border);
   }
 
   .module-check {
@@ -586,13 +723,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     font-weight: 600;
   }
 
   .module-empty {
-    margin: 0;
-    padding: 0 0 0.875rem 1.625rem;
+    margin: 0 0 0 1rem;
+    padding: 0 0 0.875rem 0.75rem;
+    border-inline-start: 1px solid var(--border);
     color: var(--text-muted);
     font-size: 0.78rem;
   }
@@ -601,26 +739,45 @@
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
+    margin-block: 0.5rem 0;
+    margin-inline-start: 1rem;
+    padding-inline-start: 0.75rem;
+    border-inline-start: 1px solid var(--border);
+    list-style: none;
+  }
+
+  .file-entry {
+    min-width: 0;
   }
 
   .file-row {
+    position: relative;
     display: grid;
-    grid-template-columns: 18px 36px minmax(0, 1fr) auto;
+    grid-template-columns: 16px 36px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.625rem;
-    min-height: 48px;
-    margin-left: 1.625rem;
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--radius);
-    transition: background-color 0.15s ease;
+    gap: 0.5rem;
+    min-height: 4.25rem;
+    margin-left: 0;
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .file-row::before {
+    position: absolute;
+    inset-inline-start: -0.75rem;
+    top: 50%;
+    width: 0.75rem;
+    border-block-start: 1px solid var(--border);
+    content: "";
   }
 
   .file-row:hover {
-    background: #131823;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.025), transparent 85%);
   }
 
   .file-row:focus-within {
-    background: #131823;
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
   }
 
   .file-row:has(input:disabled) {
@@ -658,7 +815,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.82rem;
+    font-size: 0.84rem;
+    font-weight: 500;
   }
 
   .file-error {
@@ -670,6 +828,24 @@
     color: var(--text-muted);
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
+  }
+
+  .refresh-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.5rem 1.5rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    border-radius: var(--radius);
+    background: rgba(248, 113, 113, 0.08);
+    color: var(--error);
+    font-size: 0.8125rem;
+  }
+
+  .refresh-error p {
+    margin: 0;
   }
 
   .content-state {
@@ -769,6 +945,11 @@
     flex-shrink: 0;
   }
 
+  .organize-toggle {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+
   .download-btn {
     display: inline-flex;
     align-items: center;
@@ -787,6 +968,12 @@
     white-space: nowrap;
   }
 
+  .download-btn.active {
+    border-color: var(--accent);
+    background: rgba(227, 36, 52, 0.12);
+    color: var(--accent-hover);
+  }
+
   .download-btn:hover:not(:disabled) {
     border-color: var(--accent);
   }
@@ -803,8 +990,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .module-chevron,
-    .file-row {
+    .module-chevron {
       transition: none;
     }
   }
@@ -816,12 +1002,15 @@
     }
 
     .selection-controls {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 0.2rem;
+      display: grid;
+      grid-template-columns: auto auto;
+      align-items: center;
+      justify-content: start;
+      gap: 0 0.75rem;
     }
 
     .selection-count {
+      grid-column: 1 / -1;
       font-size: 0.68rem;
     }
 
@@ -839,8 +1028,10 @@
     }
 
     .file-row {
-      grid-template-columns: 18px 36px minmax(0, 1fr) auto;
-      margin-left: 1.625rem;
+      grid-template-columns: 16px 36px minmax(0, 1fr) auto;
+      min-height: 4rem;
+      margin-left: 0;
+      gap: 0.5rem;
     }
 
     .download-status {

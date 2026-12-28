@@ -18,21 +18,35 @@
 
   type Filter = "all" | "upcoming" | "graded" | "announcements";
 
-  let items = $state<InboxItem[] | null>(null);
-  let loading = $state(false);
+  let inboxItems = $state<InboxItem[] | null>(null);
+  let upcomingItems = $state<InboxItem[] | null>(null);
+  let loading = $state(true);
+  let refreshing = $state(false);
   let errorMsg = $state("");
   let filter = $state<Filter>("all");
-  let openItemId = $state<number | null>(null);
+  let openItemKey = $state<string | null>(null);
+
+  function normalizedType(item: InboxItem): string {
+    return item.type.trim().toLowerCase();
+  }
+
+  function itemKey(item: InboxItem): string {
+    return `${normalizedType(item)}-${item.course_id ?? "global"}-${item.id}`;
+  }
+
+  function isUpcomingItem(item: InboxItem): boolean {
+    return /upcoming|due|assignment/i.test(item.type);
+  }
 
   async function load() {
     loading = true;
     errorMsg = "";
     try {
       const inbox = await InboxService.GetInbox();
-      items = (inbox ?? []).filter((i): i is InboxItem => i !== null);
+      inboxItems = (inbox ?? []).filter((item): item is InboxItem => item !== null);
+      upcomingItems = inboxItems.filter(isUpcomingItem);
     } catch (err) {
       errorMsg = formatError(err, "Failed to load inbox");
-      items = [];
     } finally {
       loading = false;
     }
@@ -43,7 +57,26 @@
   });
 
   async function handleRefresh() {
-    await load();
+    refreshing = true;
+    errorMsg = "";
+    try {
+      if (filter === "upcoming") {
+        const upcoming = await InboxService.RefreshUpcomingEvents();
+        upcomingItems = (upcoming ?? []).filter(
+          (item): item is InboxItem => item !== null,
+        );
+      } else {
+        const inbox = await InboxService.RefreshInbox();
+        inboxItems = (inbox ?? []).filter(
+          (item): item is InboxItem => item !== null,
+        );
+        upcomingItems = inboxItems.filter(isUpcomingItem);
+      }
+    } catch (err) {
+      errorMsg = formatError(err, "Failed to refresh inbox");
+    } finally {
+      refreshing = false;
+    }
   }
 
   function formatTime(ts: string | null | undefined): string {
@@ -191,51 +224,60 @@
   }
 
   function openDetail(item: InboxItem) {
-    openItemId = item.id;
+    openItemKey = itemKey(item);
   }
 
   function closeDetail() {
-    openItemId = null;
+    openItemKey = null;
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape" && openItemId !== null) {
+    if (event.key === "Escape" && openItemKey !== null) {
       closeDetail();
     }
   }
 
+  let activeItems = $derived(
+    filter === "upcoming" ? (upcomingItems ?? []) : (inboxItems ?? []),
+  );
+
   let filteredSource = $derived.by(() => {
-    const unread = (items ?? []).filter((i) => !i.read_state);
+    const unread = activeItems.filter((item) => !item.read_state);
     if (filter === "upcoming") {
-      return unread.filter((i) => i.type === "upcoming");
+      return unread.filter(isUpcomingItem);
     }
     if (filter === "graded") {
-      return unread.filter(
-        (i) => i.type === "graded" || i.type === "submission",
-      );
+      return unread.filter((item) => {
+        const type = normalizedType(item);
+        return type === "graded" || type === "submission";
+      });
     }
     if (filter === "announcements") {
-      return unread.filter((i) => i.type === "announcement");
+      return unread.filter((item) => normalizedType(item) === "announcement");
     }
     return unread;
   });
 
   let inboxCards = $derived(
-    filteredSource.map((item) => ({
-      item,
-      meta: typeStyle(item.type),
-      time: formatTime(item.timestamp),
-      messageText: plainText(item.message),
-      grade:
-        item.type === "graded" || item.type === "submission"
-          ? item.grade || (item.score != null ? String(item.score) : null)
-          : null,
-    })),
+    filteredSource.map((item) => {
+      const type = normalizedType(item);
+      return {
+        item,
+        key: itemKey(item),
+        meta: typeStyle(item.type),
+        time: formatTime(item.timestamp),
+        messageText: plainText(item.message),
+        grade:
+          type === "graded" || type === "submission"
+            ? item.grade || (item.score != null ? String(item.score) : null)
+            : null,
+      };
+    }),
   );
 
   let detailCard = $derived.by(() => {
-    if (openItemId === null) return null;
-    const card = inboxCards.find((c) => c.item.id === openItemId);
+    if (openItemKey === null) return null;
+    const card = inboxCards.find((candidate) => candidate.key === openItemKey);
     if (!card) return null;
     return {
       ...card,
@@ -244,7 +286,7 @@
   });
 
   let allRead = $derived(
-    (items ?? []).length > 0 && (items ?? []).every((i) => i.read_state),
+    activeItems.length > 0 && activeItems.every((item) => item.read_state),
   );
 
   let empty = $derived(emptyState(filter));
@@ -289,10 +331,11 @@
       >
         Announcements
       </button>
+      <RefreshButton onRefresh={handleRefresh} inline disabled={loading || refreshing} />
     </div>
   </header>
 
-  {#if loading}
+  {#if loading && inboxItems === null}
     <div class="list" aria-busy="true" role="status" aria-label="Loading inbox">
       {#each [0, 1, 2, 3] as idx (idx)}
         <div class="card-skeleton" aria-hidden="true">
@@ -305,65 +348,80 @@
         </div>
       {/each}
     </div>
-  {:else if errorMsg}
-    <div class="state-message error">
-      <p>{errorMsg}</p>
-      <button class="retry-btn" onclick={load}>Try again</button>
-    </div>
-  {:else if allRead}
-    <div class="empty">
-      <div class="empty-icon" aria-hidden="true">
-        <SleepingSquareLinear size={44} />
-      </div>
-      <p class="empty-title">All caught up!</p>
-      <p class="empty-subtitle">
-        Everything's up to date. Go grab a cup of coffee.
-      </p>
-    </div>
-  {:else if inboxCards.length === 0}
-    <div class="empty">
-      <div class="empty-icon" aria-hidden="true">
-        <SleepingSquareLinear size={44} />
-      </div>
-      <p class="empty-title">{empty.title}</p>
-      <p class="empty-subtitle">{empty.subtitle}</p>
-    </div>
   {:else}
-    <div class="list">
-      {#each inboxCards as { item, meta, messageText, grade } (item.id)}
-        <button class="card unread" onclick={() => openDetail(item)}>
-          <div class="card-top">
-            <div class="card-top-left">
-              <span class="unread-dot" aria-label="Unread"></span>
-              <span
-                class="type-icon"
-                style="color: {meta.color}"
-                title={meta.label}
-                role="img"
-                aria-label={meta.label}
-              >
-                <meta.icon size={16} />
-              </span>
-              <h3 class="card-name">{item.title}</h3>
-            </div>
-            {#if grade}
-              <span class="grade-badge" aria-label="Grade {grade}">
-                {grade}
-              </span>
-            {/if}
+    {#if errorMsg}
+      {#if inboxItems === null}
+        <div class="state-message error" role="alert">
+          <p>{errorMsg}</p>
+          <button class="retry-btn" onclick={load} disabled={loading}>Try again</button>
+        </div>
+      {:else}
+        <div class="refresh-error" role="alert">
+          <p>{errorMsg}</p>
+          <button class="retry-btn" onclick={handleRefresh} disabled={refreshing}>
+            Try again
+          </button>
+        </div>
+      {/if}
+    {/if}
+
+    {#if inboxItems !== null}
+      {#if allRead}
+        <div class="empty">
+          <div class="empty-icon" aria-hidden="true">
+            <SleepingSquareLinear size={44} />
           </div>
-          {#if messageText}
-            <p class="card-message">{messageText}</p>
-          {/if}
-          <div class="card-footer">
-            <span class="card-cta">View details</span>
-            <span class="card-arrow" aria-hidden="true">
-              <ArrowRightLinear size={14} />
-            </span>
+          <p class="empty-title">All caught up!</p>
+          <p class="empty-subtitle">
+            Everything's up to date. Go grab a cup of coffee.
+          </p>
+        </div>
+      {:else if inboxCards.length === 0}
+        <div class="empty">
+          <div class="empty-icon" aria-hidden="true">
+            <SleepingSquareLinear size={44} />
           </div>
-        </button>
-      {/each}
-    </div>
+          <p class="empty-title">{empty.title}</p>
+          <p class="empty-subtitle">{empty.subtitle}</p>
+        </div>
+      {:else}
+        <div class="list" aria-busy={refreshing}>
+          {#each inboxCards as { item, meta, messageText, grade, key } (key)}
+            <button class="card unread" onclick={() => openDetail(item)}>
+              <div class="card-top">
+                <div class="card-top-left">
+                  <span class="unread-dot" aria-label="Unread"></span>
+                  <span
+                    class="type-icon"
+                    style="color: {meta.color}"
+                    title={meta.label}
+                    role="img"
+                    aria-label={meta.label}
+                  >
+                    <meta.icon size={16} />
+                  </span>
+                  <h3 class="card-name">{item.title}</h3>
+                </div>
+                {#if grade}
+                  <span class="grade-badge" aria-label="Grade {grade}">
+                    {grade}
+                  </span>
+                {/if}
+              </div>
+              {#if messageText}
+                <p class="card-message">{messageText}</p>
+              {/if}
+              <div class="card-footer">
+                <span class="card-cta">View details</span>
+                <span class="card-arrow" aria-hidden="true">
+                  <ArrowRightLinear size={14} />
+                </span>
+              </div>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    {/if}
   {/if}
 
   {#if detailCard}
@@ -443,7 +501,6 @@
     </div>
   {/if}
 
-  <RefreshButton onRefresh={handleRefresh} />
 </section>
 
 <style>
@@ -539,6 +596,24 @@
   .filter-btn:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
+  }
+
+  .refresh-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.75rem 1.5rem 0;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    border-radius: var(--radius);
+    background: rgba(248, 113, 113, 0.08);
+    color: var(--error);
+    font-size: 0.8125rem;
+  }
+
+  .refresh-error p {
+    margin: 0;
   }
 
   .state-message {

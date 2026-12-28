@@ -12,3 +12,4 @@
   aria-hidden="true"
   draggable="false"
 />
+

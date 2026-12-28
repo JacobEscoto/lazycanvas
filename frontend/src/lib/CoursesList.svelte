@@ -25,7 +25,8 @@
   ];
 
   let courses = $state<Course[] | null>(null);
-  let loading = $state(false);
+  let loading = $state(true);
+  let refreshing = $state(false);
   let errorMsg = $state("");
 
   async function load() {
@@ -37,7 +38,6 @@
       courses = loaded;
     } catch (err) {
       errorMsg = formatError(err, "Failed to load courses");
-      courses = [];
     } finally {
       loading = false;
     }
@@ -48,7 +48,16 @@
   });
 
   async function handleRefresh() {
-    await load();
+    refreshing = true;
+    errorMsg = "";
+    try {
+      const data = await CoursesService.RefreshCourses();
+      courses = (data ?? []).filter((course): course is Course => course !== null);
+    } catch (err) {
+      errorMsg = formatError(err, "Failed to refresh courses");
+    } finally {
+      refreshing = false;
+    }
   }
 
   function select(course: Course) {
@@ -87,9 +96,10 @@
       <h2 class="list-title">Courses</h2>
       <p class="list-subtitle">Choose a course to view its assignments.</p>
     </div>
+    <RefreshButton onRefresh={handleRefresh} inline disabled={loading || refreshing} />
   </header>
 
-  {#if loading}
+  {#if loading && courses === null}
     <div
       class="list"
       aria-busy="true"
@@ -97,7 +107,7 @@
       aria-label="Loading courses"
     >
       {#each [0, 1, 2, 3] as idx (idx)}
-        <div class="card-skeleton" aria-hidden="true">
+        <div class="course-skeleton" aria-hidden="true">
           <div class="skeleton-banner"></div>
           <div class="skeleton-body">
             <div class="skeleton-line short"></div>
@@ -106,36 +116,47 @@
         </div>
       {/each}
     </div>
-  {:else if errorMsg}
-    <div class="state-message error">
-      <p>{errorMsg}</p>
-      <button class="retry-btn" onclick={load}>Try again</button>
-    </div>
-  {:else if courses && courses.length === 0}
-    <div class="state-message">
-      <p>No courses found right now.</p>
-    </div>
-  {:else if courses}
-    <div class="list">
-      {#each courseCards as { course, code, banner } (course.id)}
-        <button class="card" onclick={() => select(course)}>
-          <div
-            class="card-banner"
-            style="background-color: {banner}"
-            aria-hidden="true"
-          ></div>
-          <div class="card-body">
-            {#if code}
-              <span class="card-code">{code}</span>
-            {/if}
-            <h3 class="card-name">{course.name}</h3>
-          </div>
+  {:else}
+    {#if errorMsg}
+      <div class="refresh-error" role="alert">
+        <p>{errorMsg}</p>
+        <button
+          class="retry-btn"
+          onclick={courses === null ? load : handleRefresh}
+          disabled={loading || refreshing}
+        >
+          Try again
         </button>
-      {/each}
-    </div>
+      </div>
+    {/if}
+
+    {#if courses && courses.length === 0}
+      <div class="state-message">
+        <p>No courses found right now.</p>
+      </div>
+    {:else if courses}
+      <div class="list" aria-busy={refreshing}>
+        {#each courseCards as { course, code, banner } (course.id)}
+          <button
+            class="course-row"
+            onclick={() => select(course)}
+            style="--course-color: {banner}"
+            aria-label={code ? `Open ${course.name}, ${code}` : `Open ${course.name}`}
+          >
+            <span class="course-mark" aria-hidden="true"></span>
+            <span class="course-copy">
+              {#if code}
+                <span class="course-code">{code}</span>
+              {/if}
+              <span class="course-name">{course.name}</span>
+            </span>
+            <span class="course-arrow" aria-hidden="true">→</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
   {/if}
 
-  <RefreshButton onRefresh={handleRefresh} />
 </section>
 
 <style>
@@ -206,8 +227,22 @@
     line-height: 1.5;
   }
 
-  .state-message.error {
+  .refresh-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.75rem 1.5rem 0;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    border-radius: var(--radius);
+    background: rgba(248, 113, 113, 0.08);
     color: var(--error);
+    font-size: 0.8125rem;
+  }
+
+  .refresh-error p {
+    margin: 0;
   }
 
   .retry-btn {
@@ -226,89 +261,108 @@
   }
 
   .list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    align-content: start;
-    gap: 0.625rem;
+    display: flex;
+    flex-direction: column;
     margin: 0;
-    padding: 1.25rem 1.5rem 1.75rem;
+    padding: 0.5rem 1.5rem 1.75rem;
     overflow: auto;
     flex: 1;
   }
 
-  .card {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    padding: 0;
-    text-align: left;
-    background: #111722;
-    border: none;
-    border-radius: 8px;
-    overflow: hidden;
-    cursor: pointer;
-    transition: background-color 0.15s ease;
-    min-width: 0;
-  }
-
-  .card:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  .card:hover {
-    background: #171f2b;
-  }
-
-  .card-banner {
+  .course-row {
+    --course-color: var(--accent);
+    position: relative;
+    display: grid;
+    grid-template-columns: 4px minmax(0, 1fr) 1.5rem;
+    align-items: center;
+    gap: 1rem;
     width: 100%;
-    height: 4px;
-    flex-shrink: 0;
+    min-height: 4.75rem;
+    padding: 0.75rem 0;
+    text-align: left;
+    color: var(--text);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
   }
 
-  .card-body {
+  .course-row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  .course-row:hover {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.025), transparent 85%);
+  }
+
+  .course-mark {
+    width: 4px;
+    height: 2.5rem;
+    border-radius: 2px;
+    background: var(--course-color);
+    transition: height 150ms ease, width 150ms ease;
+  }
+
+  .course-row:hover .course-mark,
+  .course-row:focus-visible .course-mark {
+    width: 5px;
+    height: 3rem;
+  }
+
+  .course-copy {
     display: flex;
     flex-direction: column;
-    gap: 0.375rem;
-    padding: 0.75rem 0.85rem 0.85rem;
+    gap: 0.2rem;
     min-width: 0;
-    flex: 1;
   }
 
-  .card-code {
-    font-size: 0.72rem;
-    font-weight: 500;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
+  .course-code {
     color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 650;
+    letter-spacing: 0.055em;
+    line-height: 1.2;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .card-name {
-    margin: 0;
-    font-size: 0.95rem;
-    font-weight: 600;
-    line-height: 1.35;
+  .course-name {
     color: var(--text);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 620;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
   }
 
-  .card-skeleton {
-    display: flex;
-    flex-direction: column;
-    border-radius: 8px;
-    background: #10151d;
-    overflow: hidden;
+  .course-arrow {
+    justify-self: end;
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    line-height: 1;
+    transition: color 150ms ease, transform 150ms ease;
+  }
+
+  .course-row:hover .course-arrow,
+  .course-row:focus-visible .course-arrow {
+    color: var(--course-color);
+    transform: translateX(3px);
+  }
+
+  .course-skeleton {
+    display: grid;
+    grid-template-columns: 4px minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    min-height: 4.75rem;
+    border-bottom: 1px solid var(--border);
   }
 
   .skeleton-banner {
-    height: 4px;
+    width: 4px;
+    height: 2.5rem;
+    border-radius: 2px;
     background: #1a212e;
     animation: pulse 1.4s ease-in-out infinite;
   }
@@ -317,19 +371,19 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    padding: 0.95rem 1rem 1rem;
   }
 
   .skeleton-line {
+    width: 70%;
     height: 12px;
-    border-radius: 4px;
+    border-radius: 3px;
     background: #1a212e;
     animation: pulse 1.4s ease-in-out infinite;
   }
 
   .skeleton-line.short {
-    width: 38%;
-    height: 10px;
+    width: 24%;
+    height: 9px;
   }
 
   @keyframes pulse {
@@ -343,12 +397,19 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .card,
-    .card-banner {
+    .course-mark,
+    .course-arrow {
       transition: none;
     }
 
-    .card:hover {
+    .course-row:hover .course-mark,
+    .course-row:focus-visible .course-mark {
+      width: 4px;
+      height: 2.5rem;
+    }
+
+    .course-row:hover .course-arrow,
+    .course-row:focus-visible .course-arrow {
       transform: none;
     }
 
@@ -364,8 +425,13 @@
     }
 
     .list {
-      grid-template-columns: 1fr;
-      padding: 1rem;
+      padding: 0.25rem 1rem 1.25rem;
+    }
+
+    .course-row {
+      grid-template-columns: 4px minmax(0, 1fr) 1.25rem;
+      gap: 0.75rem;
+      min-height: 4.5rem;
     }
   }
 </style>
