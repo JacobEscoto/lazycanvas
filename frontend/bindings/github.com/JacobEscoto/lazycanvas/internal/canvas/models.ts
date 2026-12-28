@@ -25,6 +25,21 @@ export interface Course {
 }
 
 /**
+ * DownloadProgress reports the state of a single file during a batch download.
+ */
+export interface DownloadProgress {
+    "file_id": number;
+    "filename": string;
+
+    /**
+     * "downloading", "completed", "failed"
+     */
+    "status": string;
+    "path"?: string;
+    "error"?: string;
+}
+
+/**
  * InboxItem represents a unified notification or upcoming event for the student inbox.
  */
 export interface InboxItem {
@@ -36,6 +51,34 @@ export interface InboxItem {
     "timestamp"?: string | null;
     "html_url"?: string;
     "read_state": boolean;
+    "score"?: number | null;
+    "grade"?: string;
+}
+
+/**
+ * Module represents a Canvas LMS course module containing downloadable files.
+ */
+export interface Module {
+    "id": number;
+    "name": string;
+    "position": number;
+    "files": (ModuleFile | null)[] | null;
+}
+
+/**
+ * ModuleFile represents a file item inside a module with resolved download metadata.
+ */
+export interface ModuleFile {
+    "id": number;
+    "module_id": number;
+    "module_name": string;
+    "title": string;
+    "display_name": string;
+    "size": number;
+    "content_type": string;
+    "download_url"?: string;
+    "downloadable": boolean;
+    "error"?: string;
 }
 
 export interface Submission {

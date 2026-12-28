@@ -5,9 +5,11 @@ import * as AssignmentsService from "./assignmentsservice.js";
 import * as ConfigService from "./configservice.js";
 import * as CoursesService from "./coursesservice.js";
 import * as InboxService from "./inboxservice.js";
+import * as ModulesService from "./modulesservice.js";
 export {
     AssignmentsService,
     ConfigService,
     CoursesService,
-    InboxService
+    InboxService,
+    ModulesService
 };

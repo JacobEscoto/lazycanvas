@@ -30,7 +30,7 @@ func requireConfig() error {
 		return fmt.Errorf("failed to check configuration: %w", err)
 	}
 	if !exists {
-		return errors.New("no configuration file found; run 'lazycanvas config init' to create one")
+		return errors.New("no configuration file found; run 'lzc config init' to create one")
 	}
 	return nil
 }

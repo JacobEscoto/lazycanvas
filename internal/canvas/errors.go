@@ -25,7 +25,7 @@ func newAPIError(statusCode int, endpoint, body string) *APIError {
 
 	switch statusCode {
 	case http.StatusUnauthorized:
-		msg = "unauthorized (401): your Canvas access token is invalid or expired; run 'lazycanvas config init --force' to update it"
+		msg = "unauthorized (401): your Canvas access token is invalid or expired; run 'lzc config init --force' to update it"
 	case http.StatusForbidden:
 		msg = fmt.Sprintf("forbidden (403) on %s: you do not have permission to access this resource (it may be restricted or closed)", endpoint)
 	case http.StatusNotFound:

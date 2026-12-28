@@ -46,7 +46,7 @@ var initCmd = &cobra.Command{
 	Short: "Create or overwrite the local configuration file",
 	Long: `Create a new local configuration file with your Canvas LMS instance URL
 and access token. Use --force to overwrite an existing configuration.`,
-	Example: `  lazycanvas config init --url https://canvas.instructure.com --token <your-token>
+	Example: `  lzc config init --url https://canvas.instructure.com --token <your-token>
 lazycanvas config init --url https://canvas.instructure.com --token <new-token> --force`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		force, err := cmd.Flags().GetBool("force")

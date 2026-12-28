@@ -4,6 +4,9 @@
 export type {
     Assignment,
     Course,
+    DownloadProgress,
     InboxItem,
+    Module,
+    ModuleFile,
     Submission
 } from "./models.js";
