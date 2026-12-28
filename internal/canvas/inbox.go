@@ -18,6 +18,8 @@ type InboxItem struct {
 	Timestamp *time.Time `json:"timestamp,omitempty"`
 	HTMLURL   string     `json:"html_url,omitempty"`
 	ReadState bool       `json:"read_state"`
+	Score     *float64   `json:"score,omitempty"`
+	Grade     string     `json:"grade,omitempty"`
 }
 
 type activityStreamItem struct {
@@ -82,6 +84,8 @@ func (c *Client) GetActivityStream(ctx context.Context) ([]*InboxItem, error) {
 			Timestamp: ts,
 			HTMLURL:   r.HTMLURL,
 			ReadState: r.ReadState,
+			Score:     r.Score,
+			Grade:     r.Grade,
 		})
 	}
 	return items, nil
@@ -140,14 +144,11 @@ func (c *Client) GetInbox(ctx context.Context) ([]*InboxItem, error) {
 
 	sort.Slice(combined, func(i, j int) bool {
 		ti, tj := combined[i].Timestamp, combined[j].Timestamp
-		if ti == nil && tj == nil {
-			return false
-		}
 		if ti == nil {
 			return false
 		}
 		if tj == nil {
-			return false
+			return true
 		}
 		return ti.After(*tj)
 	})

@@ -38,23 +38,25 @@ var inboxCmd = &cobra.Command{
 			return err
 		}
 
-		if t := strings.TrimSpace(strings.ToLower(inboxType)); t != "" {
-			filtered := make([]*canvas.InboxItem, 0, len(items))
-			for _, item := range items {
-				if strings.ToLower(item.Type) == t {
-					filtered = append(filtered, item)
-				}
+		t := strings.TrimSpace(strings.ToLower(inboxType))
+		filtered := make([]*canvas.InboxItem, 0, len(items))
+		for _, item := range items {
+			if item.ReadState {
+				continue
 			}
-			items = filtered
+			if t != "" && strings.ToLower(item.Type) != t {
+				continue
+			}
+			filtered = append(filtered, item)
 		}
+		items = filtered
 
 		if wantsJSON(cmd) {
 			return printing.JSON(cmd.OutOrStdout(), items)
 		}
 
 		if len(items) == 0 {
-			fmt.Println("No inbox items found.")
-			return nil
+			return printing.InfoMessage(cmd.OutOrStdout(), "Everything is up to date. Go grab a cup of coffee!")
 		}
 		return printing.InboxTable(cmd.OutOrStdout(), items)
 	},
