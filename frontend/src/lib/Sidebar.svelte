@@ -1,0 +1,311 @@
+<script lang="ts">
+  import {
+    CalendarLinear,
+    InboxLinear,
+    NotebookLinear,
+    PanelLeftCloseLinear,
+  } from "@icons-d2/svelte";
+  import AppIcon from "./AppIcon.svelte";
+
+  let {
+    active = "courses",
+    collapsed = false,
+    onToggle,
+    onNavigate,
+  }: {
+    active?: "inbox" | "calendar" | "courses";
+    collapsed?: boolean;
+    onToggle?: () => void;
+    onNavigate?: (section: "inbox" | "calendar" | "courses") => void;
+  } = $props();
+
+  function navigate(section: "inbox" | "calendar" | "courses") {
+    if (section === active) return;
+    onNavigate?.(section);
+  }
+
+  const sections: {
+    id: "inbox" | "calendar" | "courses";
+    label: string;
+    icon: any;
+  }[] = [
+    { id: "inbox", label: "Inbox", icon: InboxLinear },
+    { id: "courses", label: "Courses", icon: NotebookLinear },
+    { id: "calendar", label: "Calendar", icon: CalendarLinear },
+  ];
+</script>
+
+<nav
+  class={collapsed ? "sidebar collapsed" : "sidebar"}
+  aria-label="Main navigation"
+>
+  <div class="brand">
+    <div class="brand-group">
+      <button
+        class="brand-mark"
+        type="button"
+        onclick={onToggle}
+        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      >
+        <AppIcon size={24} />
+      </button>
+      {#if !collapsed}
+        <span class="brand-name">LazyCanvas</span>
+      {/if}
+    </div>
+    {#if !collapsed}
+      <button
+        class="toggle"
+        type="button"
+        onclick={onToggle}
+        title="Collapse sidebar"
+        aria-label="Collapse sidebar"
+      >
+        <PanelLeftCloseLinear size={18} />
+      </button>
+    {/if}
+  </div>
+
+  <ul class="nav" role="navigation">
+    {#each sections as section}
+      <li class="nav-item">
+        <button
+          class="nav-link {section.id === active ? 'active' : ''}"
+          type="button"
+          onclick={() => navigate(section.id)}
+          aria-pressed={section.id === active}
+          title={section.label}
+        >
+          <span class="nav-icon">
+            <section.icon size={18} />
+          </span>
+          {#if !collapsed}
+            <span class="nav-label">{section.label}</span>
+          {/if}
+        </button>
+      </li>
+    {/each}
+  </ul>
+</nav>
+
+<style>
+  :root {
+    --panel: #0a0c11;
+    --border: #222a35;
+    --input: #080a0f;
+    --text: #e8ecf3;
+    --text-muted: #8b94a6;
+    --accent: #e32434;
+    --accent-hover: #f54222;
+    --error: #f47272;
+    --success: #4ade80;
+    --radius: 6px;
+  }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    width: 280px;
+    height: 100%;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
+    color: var(--text);
+    font-family:
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      "Helvetica Neue",
+      Arial,
+      sans-serif,
+      "Apple Color Emoji",
+      "Segoo UI Emoji";
+    transition: width 0.3s ease;
+    overflow-x: hidden;
+  }
+
+  .sidebar.collapsed {
+    width: 80px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .sidebar.collapsed .brand {
+    justify-content: center;
+    padding: 1rem 0;
+    gap: 0;
+  }
+
+  .sidebar.collapsed .brand-group {
+    gap: 0;
+  }
+
+  .sidebar.collapsed .brand-mark {
+    border-radius: 50%;
+  }
+
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius);
+    flex-shrink: 0;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+  }
+
+  .brand-mark:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
+  }
+
+  .brand-name {
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    background: transparent;
+    color: var(--text-muted);
+    border-radius: var(--radius);
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    border: none;
+  }
+
+  .toggle:hover {
+    background: #0f131d;
+    color: var(--text);
+  }
+
+  .toggle:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
+  }
+
+  .nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    list-style: none;
+    margin: 0;
+    padding: 0.75rem 0;
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .nav-item {
+    margin: 0;
+  }
+
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.625rem 1rem;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    border-radius: var(--radius);
+    transition:
+      background 0.18s ease,
+      color 0.18s ease;
+  }
+
+  .nav-link .nav-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    flex-shrink: 0;
+  }
+
+  .nav-link:hover {
+    background: #0f131d;
+    color: var(--text);
+  }
+
+  .nav-link.active {
+    background: #0f131d;
+    color: var(--text);
+  }
+
+  .nav-link.active .nav-icon {
+    color: var(--accent);
+  }
+
+  .sidebar.collapsed .nav-link {
+    justify-content: center;
+    padding: 0.625rem 0;
+  }
+
+  .sidebar.collapsed .nav-icon {
+    width: auto;
+  }
+
+  .nav-link:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
+  }
+
+  @media (max-width: 640px) {
+    .sidebar {
+      width: 240px;
+    }
+    .sidebar.collapsed {
+      width: 72px;
+    }
+    .brand-name {
+      font-size: 1rem;
+    }
+    .nav-link {
+      padding: 0.5rem 0.875rem;
+      font-size: 0.8125rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar {
+      transition: none;
+    }
+    .nav-link {
+      transition: none;
+    }
+  }
+</style>

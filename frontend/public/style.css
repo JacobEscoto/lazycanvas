@@ -1,8 +1,4 @@
 :root {
-  /* LazyCanvas design tokens — cohesion with the app icon
-     (red-orange gradient: #E32434 → #F54222 → #FF8422).
-     The icon is the only "bold" element; the rest of the UI stays
-     quiet and disciplined around it. */
   --panel: #0a0c11;
   --border: #222a35;
   --input: #080a0f;

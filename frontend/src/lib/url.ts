@@ -6,7 +6,5 @@ export function openExternalURL(rawURL: string) {
     if (parsed.protocol === "https:" || parsed.protocol === "http:") {
       Browser.OpenURL(parsed.toString());
     }
-  } catch {
-    // URL inválida, ignorar
-  }
+  } catch {}
 }

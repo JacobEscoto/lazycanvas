@@ -7,10 +7,10 @@
     Dialog2Linear,
     DocumentAddLinear,
     HashtagChatLinear,
-    RefreshLinear,
     SleepingSquareLinear,
     SquareTopDownLinear,
   } from "@icons-d2/svelte";
+  import RefreshButton from "./RefreshButton.svelte";
   import { openExternalURL } from "./url";
   import { formatError } from "./errors";
   import { InboxService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
@@ -41,6 +41,10 @@
   onMount(() => {
     load();
   });
+
+  async function handleRefresh() {
+    await load();
+  }
 
   function formatTime(ts: string | null | undefined): string {
     if (!ts) return "";
@@ -251,9 +255,6 @@
 <section class="inbox-panel">
   <header class="panel-header">
     <div class="header-left">
-      <button class="refresh-btn" onclick={load} aria-label="Refresh inbox">
-        <RefreshLinear size={16} />
-      </button>
       <div class="panel-title">
         <h1 class="panel-title-text">Inbox</h1>
         <p class="panel-subtitle">Recent updates from your courses.</p>
@@ -261,28 +262,28 @@
     </div>
     <div class="filters" role="group" aria-label="Filter inbox items">
       <button
-        class={[["filter-btn"], { active: filter === "all" }]}
+        class={["filter-btn", { active: filter === "all" }]}
         aria-pressed={filter === "all"}
         onclick={() => (filter = "all")}
       >
         All
       </button>
       <button
-        class={[["filter-btn"], { active: filter === "upcoming" }]}
+        class={["filter-btn", { active: filter === "upcoming" }]}
         aria-pressed={filter === "upcoming"}
         onclick={() => (filter = "upcoming")}
       >
         Upcoming
       </button>
       <button
-        class={[["filter-btn"], { active: filter === "graded" }]}
+        class={["filter-btn", { active: filter === "graded" }]}
         aria-pressed={filter === "graded"}
         onclick={() => (filter = "graded")}
       >
         Graded
       </button>
       <button
-        class={[["filter-btn"], { active: filter === "announcements" }]}
+        class={["filter-btn", { active: filter === "announcements" }]}
         aria-pressed={filter === "announcements"}
         onclick={() => (filter = "announcements")}
       >
@@ -316,7 +317,7 @@
       </div>
       <p class="empty-title">All caught up!</p>
       <p class="empty-subtitle">
-        Everything's up to date. Take a breath and enjoy a cup of coffee.
+        Everything's up to date. Go grab a cup of coffee.
       </p>
     </div>
   {:else if inboxCards.length === 0}
@@ -441,6 +442,8 @@
       {/if}
     </div>
   {/if}
+
+  <RefreshButton onRefresh={handleRefresh} />
 </section>
 
 <style>
@@ -448,6 +451,7 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+    position: relative;
     color: var(--text);
     font-family:
       system-ui,
@@ -478,32 +482,6 @@
     align-items: center;
     gap: 0.875rem;
     min-width: 0;
-  }
-
-  .refresh-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid #2b3548;
-    background: var(--input);
-    color: var(--text-muted);
-    border-radius: var(--radius);
-    padding: 0.375rem;
-    font-size: 0.875rem;
-    cursor: pointer;
-    transition:
-      border-color 0.15s ease,
-      color 0.15s ease;
-  }
-
-  .refresh-btn:hover {
-    border-color: var(--text);
-    color: var(--text);
-  }
-
-  .refresh-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
   }
 
   .panel-title {
@@ -744,7 +722,6 @@
     padding: 0.15rem 0.55rem;
   }
 
-  /* ----- Skeleton loading ----- */
   .card-skeleton {
     display: flex;
     flex-direction: column;
@@ -798,13 +775,13 @@
     }
   }
 
-  /* ----- Empty state ----- */
   .empty {
     display: flex;
+    flex: 1;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 100%;
+    min-height: 0;
     gap: 0.625rem;
     padding: 2rem;
     text-align: center;
@@ -832,7 +809,6 @@
     color: var(--text-muted);
   }
 
-  /* ----- Inbox detail dialog ----- */
   .detail-backdrop {
     position: fixed;
     inset: 0;
@@ -1013,7 +989,6 @@
     .card,
     .card-footer,
     .card-arrow,
-    .refresh-btn,
     .filter-btn,
     .detail-link-btn {
       transition: none;
