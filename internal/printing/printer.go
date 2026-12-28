@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/JacobEscoto/lazycanvas/internal/canvas"
@@ -59,6 +60,30 @@ func AssignmentsTable(writer io.Writer, assignments ...*canvas.Assignment) error
 
 	if err := table.Bulk(rows); err != nil {
 		return err
+	}
+	return table.Render()
+}
+
+func InboxTable(writer io.Writer, items []*canvas.InboxItem) error {
+	table := tablewriter.NewWriter(writer)
+	table.Header("Type", "Date", "Course ID", "Title")
+	for _, item := range items {
+		dateStr := "N/A"
+		if item.Timestamp != nil {
+			dateStr = item.Timestamp.Local().Format("2006-01-02 15:04")
+		}
+
+		courseStr := "-"
+		if item.CourseID > 0 {
+			courseStr = fmt.Sprintf("%d", item.CourseID)
+		}
+
+		title := item.Title
+		if len(title) > 60 {
+			title = title[:57] + "..."
+		}
+
+		_ = table.Append(strings.ToUpper(item.Type), dateStr, courseStr, title)
 	}
 	return table.Render()
 }
