@@ -1,6 +1,4 @@
-// Package canvas represents the Canvas LMS client via the official API.
-// It retrieves the current courses and assignments
-// to which the user is subscribed.
+// Package canvas provides a client for interacting with the Canvas LMS REST API.
 package canvas
 
 import (

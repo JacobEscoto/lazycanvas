@@ -37,7 +37,7 @@ LMS course, including due dates and submission status.`,
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 		defer cancel()
-		assignments, err := client.GetAssignments(ctx, courseID)
+		assignments, err := client.GetAssignments(ctx, courseID, wantsRefresh(cmd))
 		if err != nil {
 			return fmt.Errorf("failed to fetch the list of assignments for %d: %w", courseID, err)
 		}
@@ -80,7 +80,7 @@ identifier and course ID, including due date and submission status.`,
 		ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 		defer cancel()
 
-		assignment, err := client.GetAssignmentByID(ctx, courseID, assignmentID)
+		assignment, err := client.GetAssignmentByID(ctx, courseID, assignmentID, wantsRefresh(cmd))
 		if err != nil {
 			return fmt.Errorf("failed to fetch assignment %d for course %d: %w", assignmentID, courseID, err)
 		}

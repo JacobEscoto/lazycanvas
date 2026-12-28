@@ -30,7 +30,7 @@ active enrollment filter configured in the client.`,
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 		defer cancel()
-		courses, err := client.GetCourses(ctx)
+		courses, err := client.GetCourses(ctx, wantsRefresh(cmd))
 		if err != nil {
 			return fmt.Errorf("error getting the list of courses: %w", err)
 		}
@@ -62,7 +62,7 @@ identifier.`,
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 		defer cancel()
-		course, err := client.GetCourseByID(ctx, id)
+		course, err := client.GetCourseByID(ctx, id, wantsRefresh(cmd))
 		if err != nil {
 			return fmt.Errorf("error getting the course by its ID: %w", err)
 		}

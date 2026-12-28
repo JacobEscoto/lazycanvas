@@ -33,17 +33,18 @@ in parallel, or pass flags for scriptable usage`,
 		ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 		defer cancel()
 
+		refresh := wantsRefresh(cmd)
 		courseID := filesCourseID
 		if courseID <= 0 {
 			if wantsJSON(cmd) || filesAll {
 				return fmt.Errorf("--course-id is required when using --json or --all")
 			}
-			courseID, err = promptSelectCourse(ctx, client)
+			courseID, err = promptSelectCourse(ctx, client, refresh)
 			if err != nil {
 				return err
 			}
 		}
-		modules, err := client.GetModules(ctx, courseID)
+		modules, err := client.GetModules(ctx, courseID, refresh)
 		if err != nil {
 			return err
 		}
@@ -90,7 +91,7 @@ in parallel, or pass flags for scriptable usage`,
 		out := cmd.OutOrStdout()
 		var okCount, failCount int
 
-		results := client.DownloadFiles(downloadCtx, selected, outDir, byModule, func(p canvas.DownloadProgress) {
+		results := client.Client().DownloadFiles(downloadCtx, selected, outDir, byModule, func(p canvas.DownloadProgress) {
 			switch p.Status {
 			case "completed":
 				_, _ = fmt.Fprintf(out, "  [ok]   %s -> %s\n", p.Filename, p.Path)
@@ -110,8 +111,8 @@ in parallel, or pass flags for scriptable usage`,
 	},
 }
 
-func promptSelectCourse(ctx context.Context, client *canvas.Client) (int64, error) {
-	courses, err := client.GetCourses(ctx)
+func promptSelectCourse(ctx context.Context, client *canvas.CachedClient, forceRefresh bool) (int64, error) {
+	courses, err := client.GetCourses(ctx, forceRefresh)
 	if err != nil {
 		return 0, err
 	}

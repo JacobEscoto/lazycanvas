@@ -28,11 +28,12 @@ var inboxCmd = &cobra.Command{
 		ctx, cancel := context.WithTimeout(context.Background(), canvas.DefaultTimeout)
 		defer cancel()
 
+		refresh := wantsRefresh(cmd)
 		var items []*canvas.InboxItem
 		if inboxUpcoming {
-			items, err = client.GetUpcomingEvents(ctx)
+			items, err = client.GetUpcomingEvents(ctx, refresh)
 		} else {
-			items, err = client.GetInbox(ctx)
+			items, err = client.GetInbox(ctx, refresh)
 		}
 		if err != nil {
 			return err

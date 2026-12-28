@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/JacobEscoto/lazycanvas/internal/cache"
 	"github.com/JacobEscoto/lazycanvas/internal/canvas"
 	"github.com/JacobEscoto/lazycanvas/internal/config"
 	"github.com/spf13/cobra"
@@ -35,8 +36,10 @@ func requireConfig() error {
 	return nil
 }
 
-// newCanvasClient creates a Canvas LMS client, validating that a configuration exists.
-func newCanvasClient() (*canvas.Client, error) {
+// newCanvasClient validates the local configuration and returns a Canvas API
+// client wrapped with the local JSON cache. If the cache directory cannot be
+// initialized, caching is disabled gracefully instead of failing the command.
+func newCanvasClient() (*canvas.CachedClient, error) {
 	err := requireConfig()
 	if err != nil {
 		return nil, err
@@ -49,7 +52,11 @@ func newCanvasClient() (*canvas.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return client, nil
+	store, err := cache.New(cfg.InstituteURL)
+	if err != nil {
+		store = nil
+	}
+	return canvas.NewCachedClient(client, store), nil
 }
 
 // wantsJSON reports whether the persistent --json flag is enabled for the command.
@@ -58,6 +65,13 @@ func wantsJSON(cmd *cobra.Command) bool {
 	return err == nil && jsonOut
 }
 
+// wantsRefresh reports whether the persistent --refresh flag is enabled for the command.
+func wantsRefresh(cmd *cobra.Command) bool {
+	refresh, err := cmd.Flags().GetBool("refresh")
+	return err == nil && refresh
+}
+
 func init() {
 	rootCmd.PersistentFlags().Bool("json", false, "Output raw JSON instead of formatted tables")
+	rootCmd.PersistentFlags().Bool("refresh", false, "Bypass the local cache and fetch fresh data from Canvas")
 }
