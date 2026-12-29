@@ -8,11 +8,15 @@
     ClockCircleLinear,
     DocumentLinear,
     DangerSquareLinear,
+    FileRightLinear,
     SquareTopDownLinear,
   } from "@icons-d2/svelte";
   import { openExternalURL } from "./url";
   import { formatError } from "./errors";
-  import { AssignmentsService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
+  import {
+    AssignmentsService,
+    ExportService,
+  } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
   import type {
     Assignment,
     Course,
@@ -40,6 +44,9 @@
   let openAssignment = $state<Assignment | null>(null);
   let loadingDetail = $state(false);
   let detailError = $state("");
+  let exporting = $state(false);
+  let exportError = $state("");
+  let exportMessage = $state("");
 
   async function load() {
     if (!course) return;
@@ -66,12 +73,54 @@
     errorMsg = "";
     try {
       const data = await AssignmentsService.RefreshAssignments(course.id);
-      assignments = (data ?? []).filter((item): item is Assignment => item !== null);
-      currentPage = Math.min(currentPage, Math.max(1, Math.ceil(assignments.length / pageSize)));
+      assignments = (data ?? []).filter(
+        (item): item is Assignment => item !== null,
+      );
+      currentPage = Math.min(
+        currentPage,
+        Math.max(1, Math.ceil(assignments.length / pageSize)),
+      );
     } catch (err) {
       errorMsg = formatError(err, "Failed to refresh assignments");
     } finally {
       refreshing = false;
+    }
+  }
+
+  function exportFilename(course: Course): string {
+    const label = (
+      course.course_code?.trim() ||
+      course.name?.trim() ||
+      `course-${course.id}`
+    )
+      .replace(/[\\?%*:|"<>]/g, "-")
+      .replaceAll("/", "-")
+      .replace(/\s+/g, "_");
+    return `${label || `course-${course.id}`}_grades.xlsx`;
+  }
+
+  async function handleExport() {
+    if (!course || exporting) return;
+
+    exporting = true;
+    exportError = "";
+    exportMessage = "";
+    try {
+      const outputPath = await ExportService.SelectGradesSavePath(
+        exportFilename(course),
+      );
+      if (!outputPath) return;
+
+      const result = await ExportService.ExportCourseGrades(
+        course.id,
+        outputPath,
+      );
+      if (!result) throw new Error("The export did not return a result.");
+      exportMessage = `Gradebook saved to ${result.output_path || outputPath}`;
+    } catch (err) {
+      exportError = formatError(err, "Failed to export grades");
+    } finally {
+      exporting = false;
     }
   }
 
@@ -420,15 +469,25 @@
     >
       <header class="detail-header">
         <div class="detail-heading">
-          <span
-            class="detail-status-icon"
-            role="img"
-            style="color: {detailSummary.status.color}"
-            title={detailSummary.status.label}
-            aria-label={detailSummary.status.label}
-          >
-            <detailSummary.statusIcon size={18}></detailSummary.statusIcon>
-          </span>
+          <div class="detail-status">
+            <span
+              class="detail-status-icon"
+              role="img"
+              style="color: {detailSummary.status.color}"
+              title={detailSummary.status.label}
+              aria-label={detailSummary.status.label}
+            >
+              <detailSummary.statusIcon size={18}></detailSummary.statusIcon>
+            </span>
+
+            <span
+              class="detail-status-label"
+              style="color: {detailSummary.status.color}"
+            >
+              {detailSummary.status.label}
+            </span>
+          </div>
+
           <h2 id="detail-title" class="detail-title">
             {detailSummary.assignment.name}
           </h2>
@@ -510,32 +569,53 @@
     </div>
   {/if}
 
-  {#if assignments && assignments.length > pageSize}
-    <nav class="pagination" aria-label="Assignment pagination">
-      <button
-        class="page-btn"
-        onclick={() => goToPage(currentPage - 1)}
-        disabled={currentPage === 1}
-        aria-label="Previous page"
-        title="Previous page"
-      >
-        <ArrowLeftLinear size={15} />
-      </button>
-      <span class="page-status" aria-live="polite">
-        {currentPage} / {totalPages}
-      </span>
-      <button
-        class="page-btn"
-        onclick={() => goToPage(currentPage + 1)}
-        disabled={currentPage === totalPages}
-        aria-label="Next page"
-        title="Next page"
-      >
-        <ArrowRightLinear size={15} />
-      </button>
-    </nav>
-  {/if}
+  {#if assignments && assignments.length > 0}
+    <footer class="list-footer">
+      {#if exportError}
+        <p class="export-feedback error" role="alert">{exportError}</p>
+      {:else if exportMessage}
+        <p class="export-feedback" role="status">{exportMessage}</p>
+      {/if}
 
+      <div class="footer-actions">
+        {#if assignments.length > pageSize}
+          <nav class="pagination" aria-label="Assignment pagination">
+            <button
+              class="page-btn"
+              onclick={() => goToPage(currentPage - 1)}
+              disabled={currentPage === 1}
+              aria-label="Previous page"
+              title="Previous page"
+            >
+              <ArrowLeftLinear size={15} />
+            </button>
+            <span class="page-status" aria-live="polite">
+              {currentPage} / {totalPages}
+            </span>
+            <button
+              class="page-btn"
+              onclick={() => goToPage(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              aria-label="Next page"
+              title="Next page"
+            >
+              <ArrowRightLinear size={15} />
+            </button>
+          </nav>
+        {/if}
+
+        <button
+          class="export-btn"
+          type="button"
+          onclick={handleExport}
+          disabled={exporting || loading || refreshing}
+        >
+          <FileRightLinear size={16} aria-hidden="true" />
+          <span>{exporting ? "Exporting…" : "Export XLSX"}</span>
+        </button>
+      </div>
+    </footer>
+  {/if}
 </section>
 
 <style>
@@ -653,7 +733,11 @@
   }
 
   .card:hover {
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.025), transparent 85%);
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.025),
+      transparent 85%
+    );
   }
 
   .status-icon,
@@ -773,14 +857,78 @@
     }
   }
 
+  .list-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 52px;
+    padding: 0.625rem 1.5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .footer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    width: 100%;
+  }
+
   .pagination {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 0.625rem;
-    min-height: 52px;
-    padding: 0.625rem 1.5rem;
-    border-top: 1px solid var(--border);
+    min-height: 36px;
+  }
+
+  .export-feedback {
+    max-width: 100%;
+    margin: 0;
+    color: var(--success);
+    font-size: 0.78rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  .export-feedback.error {
+    color: var(--error);
+  }
+
+  .export-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-left: auto;
+    min-height: 36px;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--input);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .export-btn:hover:not(:disabled) {
+    border-color: var(--text);
+    color: var(--text);
+  }
+
+  .export-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .export-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   .page-btn {
@@ -860,6 +1008,18 @@
     flex-direction: column;
     gap: 0.45rem;
     min-width: 0;
+  }
+
+  .detail-status {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .detail-status-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
   }
 
   .detail-title {
@@ -1039,8 +1199,12 @@
       padding: 0.25rem 1rem 1.25rem;
     }
 
-    .pagination {
+    .list-footer {
       padding-inline: 1rem;
+    }
+
+    .footer-actions {
+      gap: 0.5rem;
     }
 
     .card {

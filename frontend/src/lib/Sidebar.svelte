@@ -4,6 +4,7 @@
     InboxLinear,
     NotebookLinear,
     PanelLeftCloseLinear,
+    SettingsLinear,
   } from "@icons-d2/svelte";
   import AppIcon from "./AppIcon.svelte";
 
@@ -12,14 +13,18 @@
     collapsed = false,
     onToggle,
     onNavigate,
+    needsConfig = false,
   }: {
-    active?: "inbox" | "calendar" | "courses";
+    active?: "inbox" | "calendar" | "courses" | "settings";
     collapsed?: boolean;
     onToggle?: () => void;
-    onNavigate?: (section: "inbox" | "calendar" | "courses") => void;
+    onNavigate?: (
+      section: "inbox" | "calendar" | "courses" | "settings",
+    ) => void;
+    needsConfig?: boolean;
   } = $props();
 
-  function navigate(section: "inbox" | "calendar" | "courses") {
+  function navigate(section: "inbox" | "calendar" | "courses" | "settings") {
     if (section === active) return;
     onNavigate?.(section);
   }
@@ -67,7 +72,7 @@
     {/if}
   </div>
 
-  <ul class="nav" role="navigation">
+  <ul class="nav">
     {#each sections as section}
       <li class="nav-item">
         <button
@@ -87,6 +92,27 @@
       </li>
     {/each}
   </ul>
+
+  <div class="sidebar-footer">
+    <button
+      class="nav-link settings-link {active === 'settings' ? 'active' : ''}"
+      type="button"
+      onclick={() => navigate("settings")}
+      aria-label="Settings"
+      aria-pressed={active === "settings"}
+      title={needsConfig ? "Settings · Canvas setup required" : "Settings"}
+    >
+      <span class="nav-icon">
+        <SettingsLinear size={18} />
+      </span>
+      {#if !collapsed}
+        <span class="nav-label">Settings</span>
+      {/if}
+      {#if needsConfig}
+        <span class="needs-config-dot" aria-hidden="true"></span>
+      {/if}
+    </button>
+  </div>
 </nav>
 
 <style>
@@ -229,6 +255,25 @@
     margin: 0;
   }
 
+  .sidebar-footer {
+    flex-shrink: 0;
+    padding: 0.75rem 1rem 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .settings-link {
+    position: relative;
+  }
+
+  .needs-config-dot {
+    width: 6px;
+    height: 6px;
+    margin-inline-start: auto;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.12);
+  }
+
   .nav-link {
     display: inline-flex;
     align-items: center;
@@ -277,6 +322,17 @@
 
   .sidebar.collapsed .nav-icon {
     width: auto;
+  }
+
+  .sidebar.collapsed .sidebar-footer {
+    padding-inline: 0.5rem;
+  }
+
+  .sidebar.collapsed .needs-config-dot {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.75rem;
+    margin: 0;
   }
 
   .nav-link:focus-visible {
