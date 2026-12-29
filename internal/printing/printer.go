@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"text/tabwriter"
 	"time"
 
 	"github.com/JacobEscoto/lazycanvas/internal/canvas"
@@ -64,6 +65,37 @@ func AssignmentsTable(writer io.Writer, assignments ...*canvas.Assignment) error
 	return table.Render()
 }
 
+// CalendarTable prints the upcoming calendar events as a table with due date,
+// type, and title. Events without a due date are shown as "No due date",
+// and nil events are skipped. When there are no events, it prints
+// "No upcoming events." instead of a table.
+func CalendarTable(writer io.Writer, events []*canvas.CalendarEvent) error {
+	if len(events) == 0 {
+		_, err := fmt.Fprintln(writer, "No upcoming events.")
+		return err
+	}
+
+	tw := tabwriter.NewWriter(writer, 0, 0, 2, ' ', 0)
+	if _, err := fmt.Fprintln(tw, "DUE\tTYPE\tTITLE"); err != nil {
+		return err
+	}
+	for _, ev := range events {
+		if ev == nil {
+			continue
+		}
+		due := "No due date"
+		if ev.DueAt != nil && !ev.DueAt.IsZero() {
+			due = ev.DueAt.Local().Format("2006-01-02 15:04")
+		}
+		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\n", due, ev.Type, ev.Title); err != nil {
+			return err
+		}
+	}
+	return tw.Flush()
+}
+
+// InboxTable prints the list of inbox items as a table with type, date,
+// course ID, and title. Titles longer than 60 characters are truncated.
 func InboxTable(writer io.Writer, items []*canvas.InboxItem) error {
 	table := tablewriter.NewWriter(writer)
 	table.Header("Type", "Date", "Course ID", "Title")
