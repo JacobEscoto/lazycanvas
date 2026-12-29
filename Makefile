@@ -2,6 +2,8 @@
 
 BIN_DIR ?= bin
 CLI_BIN := $(BIN_DIR)/lzc
+VERSION ?= $(if $(GITHUB_REF_NAME),$(GITHUB_REF_NAME),$(shell git describe --tags --always --dirty 2>/dev/null || echo dev))
+LDFLAGS := -X github.com/JacobEscoto/lazycanvas/internal/updater.Version=$(VERSION)
 
 .PHONY: all build cli gui
 
@@ -14,7 +16,7 @@ build:
 
 cli:
 	mkdir -p $(BIN_DIR)
-	go build -o $(CLI_BIN) ./cli
+	go build -ldflags "$(LDFLAGS)" -o $(CLI_BIN) ./cli
 
 gui:
-	wails3 task build
+	wails3 task build APP_VERSION="$(VERSION)"
