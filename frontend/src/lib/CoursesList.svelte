@@ -52,7 +52,9 @@
     errorMsg = "";
     try {
       const data = await CoursesService.RefreshCourses();
-      courses = (data ?? []).filter((course): course is Course => course !== null);
+      courses = (data ?? []).filter(
+        (course): course is Course => course !== null,
+      );
     } catch (err) {
       errorMsg = formatError(err, "Failed to refresh courses");
     } finally {
@@ -96,7 +98,11 @@
       <h2 class="list-title">Courses</h2>
       <p class="list-subtitle">Choose a course to view its assignments.</p>
     </div>
-    <RefreshButton onRefresh={handleRefresh} inline disabled={loading || refreshing} />
+    <RefreshButton
+      onRefresh={handleRefresh}
+      inline
+      disabled={loading || refreshing}
+    />
   </header>
 
   {#if loading && courses === null}
@@ -141,7 +147,9 @@
             class="course-row"
             onclick={() => select(course)}
             style="--course-color: {banner}"
-            aria-label={code ? `Open ${course.name}, ${code}` : `Open ${course.name}`}
+            aria-label={code
+              ? `Open ${course.name}, ${code}`
+              : `Open ${course.name}`}
           >
             <span class="course-mark" aria-hidden="true"></span>
             <span class="course-copy">
@@ -156,7 +164,6 @@
       </div>
     {/if}
   {/if}
-
 </section>
 
 <style>
@@ -293,7 +300,11 @@
   }
 
   .course-row:hover {
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.025), transparent 85%);
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.025),
+      transparent 85%
+    );
   }
 
   .course-mark {
@@ -301,7 +312,9 @@
     height: 2.5rem;
     border-radius: 2px;
     background: var(--course-color);
-    transition: height 150ms ease, width 150ms ease;
+    transition:
+      height 150ms ease,
+      width 150ms ease;
   }
 
   .course-row:hover .course-mark,
@@ -341,7 +354,9 @@
     color: var(--text-muted);
     font-size: 1.1rem;
     line-height: 1;
-    transition: color 150ms ease, transform 150ms ease;
+    transition:
+      color 150ms ease,
+      transform 150ms ease;
   }
 
   .course-row:hover .course-arrow,

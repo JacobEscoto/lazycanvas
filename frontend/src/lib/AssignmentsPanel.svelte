@@ -13,6 +13,7 @@
   } from "@icons-d2/svelte";
   import { openExternalURL } from "./url";
   import { formatError } from "./errors";
+  import { toast } from "./toast.svelte.ts";
   import {
     AssignmentsService,
     ExportService,
@@ -82,6 +83,7 @@
       );
     } catch (err) {
       errorMsg = formatError(err, "Failed to refresh assignments");
+      if (assignments?.length) toast.error("Failed to refresh assignments");
     } finally {
       refreshing = false;
     }
@@ -116,9 +118,9 @@
         outputPath,
       );
       if (!result) throw new Error("The export did not return a result.");
-      exportMessage = `Gradebook saved to ${result.output_path || outputPath}`;
+      toast.success(`Gradebook saved to ${result.output_path || outputPath}`);
     } catch (err) {
-      exportError = formatError(err, "Failed to export grades");
+      toast.error(formatError(err, "Failed to export grades"));
     } finally {
       exporting = false;
     }

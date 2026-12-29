@@ -11,6 +11,9 @@
   import CourseFilesPanel from "./lib/CourseFilesPanel.svelte";
   import InboxPanel from "./lib/InboxPanel.svelte";
   import Sidebar from "./lib/Sidebar.svelte";
+  import ToastHost from "./lib/ToastHost.svelte";
+
+  const SIDEBAR_STORAGE_KEY = "lazycanvas:sidebar-collapsed";
 
   type NavSection = "inbox" | "calendar" | "courses" | "settings";
   type CourseSection = "assignments" | "files";
@@ -21,7 +24,17 @@
   let selectedCourse = $state<Course | null>(null);
   let courseSection = $state<CourseSection>("assignments");
   let navSection: NavSection = $state("courses");
-  let collapsed = $state(false);
+
+  function loadSidebarCollapsed(): boolean {
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  }
+
+  let collapsed = $state(loadSidebarCollapsed());
+
   let refreshAction = $state<{
     run: () => Promise<void>;
     disabled: boolean;
@@ -50,6 +63,11 @@
 
   function toggleSidebar() {
     collapsed = !collapsed;
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(collapsed));
+    } catch {
+      // ignore storage errors
+    }
   }
 
   function handleKeydown(event: KeyboardEvent) {
@@ -210,6 +228,8 @@
     </div>
   </div>
 </main>
+
+<ToastHost />
 
 <style>
   .loader,

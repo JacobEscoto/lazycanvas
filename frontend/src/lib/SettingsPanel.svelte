@@ -9,6 +9,7 @@
     CacheService,
     ConfigService,
   } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
+  import { toast } from "./toast.svelte.ts";
 
   let {
     hasConfig = false,
@@ -60,6 +61,7 @@
       instituteURL = trimmedURL;
       token = "";
       successMsg = "Canvas connection saved.";
+      toast.success("Canvas connection saved.");
       onSaved?.();
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : String(err);
@@ -76,8 +78,10 @@
       await CacheService.Clear();
       cacheMessage =
         "Canvas cache cleared. The next refresh will fetch fresh data.";
+      toast.success("Canvas cache cleared.");
     } catch (err) {
       cacheError = err instanceof Error ? err.message : String(err);
+      toast.error("Failed to clear cache.");
     } finally {
       clearingCache = false;
     }

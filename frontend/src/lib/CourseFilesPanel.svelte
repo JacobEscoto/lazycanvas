@@ -13,12 +13,16 @@
     DownloadMinimalisticLinear,
   } from "@icons-d2/svelte";
   import { ModulesService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
+  import { Events } from "@wailsio/runtime";
   import type {
     Course,
+    DownloadProgress,
     Module,
     ModuleFile,
   } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import { formatError } from "./errors";
+  import { toast } from "./toast.svelte.ts";
+  import type { ArrowUp01 } from "@icons-d2/svelte/vadivam";
 
   let {
     course,
@@ -43,6 +47,14 @@
   let downloadError = $state("");
   let downloadMessage = $state("");
   let organizeByModule = $state(true);
+
+  let downloadTotal = $state(0);
+  let downloadDone = $state(0);
+  let downloadPercent = $derived(
+    downloadTotal > 0
+      ? Math.min(100, Math.round((downloadDone / downloadTotal) * 100))
+      : 0,
+  );
 
   function cleanModules(data: (Module | null)[] | null): Module[] {
     return (data ?? [])
@@ -75,6 +87,17 @@
 
   onMount(load);
 
+  onMount(() => {
+    const off = Events.On("modules:download-progress", (event) => {
+      const p = event.data as DownloadProgress | undefined;
+      if (!p || !downloading || choosingFolder) return;
+      if (p.status === "completed" || p.status === "failed") {
+        downloadDone += 1;
+      }
+    });
+    return off;
+  });
+
   async function handleRefresh() {
     refreshing = true;
     errorMsg = "";
@@ -87,6 +110,7 @@
       expandedModules = new Set(modules.length > 0 ? [modules[0].id] : []);
     } catch (err) {
       errorMsg = formatError(err, "Failed to refresh course files");
+      if (hasLoaded) toast.error("Failed to refresh course files");
     } finally {
       refreshing = false;
     }
@@ -180,6 +204,8 @@
       if (!targetDir) return;
 
       choosingFolder = false;
+      downloadTotal = filesToDownload.length;
+      downloadDone = 0;
       const progress = await ModulesService.DownloadFiles(
         filesToDownload,
         targetDir,
@@ -193,20 +219,28 @@
       ).length;
 
       if (failed > 0) {
-        downloadError = `${failed} file${failed === 1 ? "" : "s"} could not be downloaded.`;
+        toast.error(
+          `${failed} file${failed === 1 ? "" : "s"} could not be downloaded.`,
+        );
       } else {
-        downloadMessage = `${completed} file${completed === 1 ? "" : "s"} downloaded.`;
+        toast.success(
+          `${completed} file${completed === 1 ? "" : "s"} downloaded.`,
+        );
       }
     } catch (err) {
-      downloadError = formatError(
-        err,
-        choosingFolder
-          ? "Could not choose a download folder"
-          : "Download failed",
+      toast.error(
+        formatError(
+          err,
+          choosingFolder
+            ? "Could not choose a download folder"
+            : "Download failed",
+        ),
       );
     } finally {
       choosingFolder = false;
       downloading = false;
+      downloadTotal = 0;
+      downloadDone = 0;
     }
   }
 
@@ -357,7 +391,6 @@
       </div>
     {/if}
     {#if loading}
-
       <div class="content-state" aria-busy="true" role="status">
         Loading files…
       </div>
@@ -393,7 +426,9 @@
                     ).length === 0}
                     aria-label={`Select all files in ${module.name}`}
                   />
-                  <span class="visually-hidden">Select files in {module.name}</span>
+                  <span class="visually-hidden">
+                    Select files in {module.name}
+                  </span>
                 </label>
                 <button
                   class="module-toggle"
@@ -458,7 +493,9 @@
                           <span class="file-error">{card.file.error}</span>
                         {/if}
                       </span>
-                      <span class="file-size">{formatSize(card.file.size)}</span>
+                      <span class="file-size">
+                        {formatSize(card.file.size)}
+                      </span>
                     </label>
                   </li>
                 {/each}
@@ -471,12 +508,20 @@
   </div>
 
   {#if hasFiles}
-    {#if downloadError}
-      <p class="download-status error" role="alert">{downloadError}</p>
-    {:else if downloadMessage}
-      <p class="download-status" role="status">{downloadMessage}</p>
+    {#if downloading && !choosingFolder && downloadTotal > 0}
+      <div class="download-progress" aria-live="polite">
+        <div
+          class="progress-track"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax={downloadTotal}
+          aria-valuenow={downloadDone}
+        >
+          <div class="progress-fill" style="width: {downloadPercent}%"></div>
+        </div>
+        <span class="progress-label">{downloadDone / downloadTotal}</span>
+      </div>
     {/if}
-
     <footer class="download-bar">
       <div class="selection-controls">
         <label class="select-all">
@@ -500,7 +545,9 @@
 
       <div class="download-actions">
         <button
-          class={selectedFiles.length > 0 ? "download-btn active" : "download-btn"}
+          class={selectedFiles.length > 0
+            ? "download-btn active"
+            : "download-btn"}
           type="button"
           onclick={download}
           disabled={selectedFiles.length === 0 || downloading}
@@ -772,7 +819,11 @@
   }
 
   .file-row:hover {
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.025), transparent 85%);
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.025),
+      transparent 85%
+    );
   }
 
   .file-row:focus-within {
@@ -911,18 +962,6 @@
     padding: 0.45rem 0.875rem;
   }
 
-  .download-status {
-    align-self: flex-end;
-    margin: 0;
-    padding: 0.25rem 1.5rem;
-    color: var(--success);
-    font-size: 0.78rem;
-  }
-
-  .download-status.error {
-    color: var(--error);
-  }
-
   .download-bar {
     position: relative;
     z-index: 11;
@@ -989,6 +1028,34 @@
     box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
   }
 
+  .download-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 1.5rem 0;
+  }
+
+  .progress-track {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.18s ease;
+  }
+
+  .progress-label {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .module-chevron {
       transition: none;
@@ -1034,8 +1101,5 @@
       gap: 0.5rem;
     }
 
-    .download-status {
-      padding-inline: 1rem;
-    }
   }
 </style>
