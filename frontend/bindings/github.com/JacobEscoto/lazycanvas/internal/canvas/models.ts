@@ -16,6 +16,19 @@ export interface Assignment {
     "workflow_state": string;
 }
 
+/**
+ * CalendarEvent represents an upcoming assignment or event due soon.
+ */
+export interface CalendarEvent {
+    "id": number;
+    "title": string;
+    "type": string;
+    "due_at"?: string | null;
+    "timestamp": string;
+    "html_url"?: string;
+    "message"?: string;
+}
+
 export interface Course {
     "id": number;
     "name": string;

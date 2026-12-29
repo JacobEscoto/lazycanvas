@@ -3,17 +3,21 @@
 
 import * as AssignmentsService from "./assignmentsservice.js";
 import * as CacheService from "./cacheservice.js";
+import * as CalendarService from "./calendarservice.js";
 import * as ConfigService from "./configservice.js";
 import * as CoursesService from "./coursesservice.js";
 import * as ExportService from "./exportservice.js";
 import * as InboxService from "./inboxservice.js";
 import * as ModulesService from "./modulesservice.js";
+import * as UpdateService from "./updateservice.js";
 export {
     AssignmentsService,
     CacheService,
+    CalendarService,
     ConfigService,
     CoursesService,
     ExportService,
     InboxService,
-    ModulesService
+    ModulesService,
+    UpdateService
 };

@@ -3,6 +3,7 @@
 
 export type {
     Assignment,
+    CalendarEvent,
     Course,
     DownloadProgress,
     InboxItem,
