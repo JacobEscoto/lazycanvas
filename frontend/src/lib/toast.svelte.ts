@@ -1,3 +1,5 @@
+import { toast as sonnerToast, type ExternalToast } from "svelte-sonner";
+
 export type ToastKind = "success" | "error" | "info";
 
 export interface ToastAction {
@@ -5,43 +7,18 @@ export interface ToastAction {
   onClick: () => void;
 }
 
-export interface ToastItem {
-  id: number;
-  kind: ToastKind;
-  message: string;
-  action?: ToastAction;
-}
-
-const MAX_TOASTS = 4;
-let nextId = 1;
-
-export const toasts = $state<ToastItem[]>([]);
-
-export function dismissToast(id: number) {
-  const idx = toasts.findIndex((t) => t.id === id);
-  if (idx !== -1) toasts.splice(idx, 1);
-}
-
-function push(
-  kind: ToastKind,
-  message: string,
-  durationMs: number,
-  action?: ToastAction,
-) {
-  const id = nextId++;
-  if (toasts.length >= MAX_TOASTS) toasts.shift();
-  toasts.push({ id, kind, message, action });
-
-  if (durationMs > 0) {
-    setTimeout(() => dismissToast(id), durationMs);
-  }
+function toOptions(durationMs: number, action?: ToastAction): ExternalToast {
+  return {
+    duration: durationMs === 0 ? Number.POSITIVE_INFINITY : durationMs,
+    ...(action ? { action: { label: action.label, onClick: action.onClick } } : {}),
+  };
 }
 
 export const toast = {
   success: (message: string, durationMs = 3500, action?: ToastAction) =>
-    push("success", message, durationMs, action),
+    sonnerToast.success(message, toOptions(durationMs, action)),
   error: (message: string, durationMs = 5500, action?: ToastAction) =>
-    push("error", message, durationMs, action),
+    sonnerToast.error(message, toOptions(durationMs, action)),
   info: (message: string, durationMs = 3500, action?: ToastAction) =>
-    push("info", message, durationMs, action),
+    sonnerToast.info(message, toOptions(durationMs, action)),
 };

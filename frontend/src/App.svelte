@@ -2,16 +2,23 @@
   import { onMount } from "svelte";
   import { ArrowLeftLinear } from "@icons-d2/svelte";
   import RefreshButton from "./lib/RefreshButton.svelte";
-  import { ConfigService } from "../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
+  import {
+    ConfigService,
+    UpdateService,
+  } from "../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
   import type { Course } from "../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
+  import { openExternalURL } from "./lib/url";
+  import { toast } from "./lib/toast.svelte.ts";
   import SetupEmptyState from "./lib/SetupEmptyState.svelte";
   import SettingsPanel from "./lib/SettingsPanel.svelte";
   import CoursesList from "./lib/CoursesList.svelte";
   import AssignmentsPanel from "./lib/AssignmentsPanel.svelte";
   import CourseFilesPanel from "./lib/CourseFilesPanel.svelte";
   import InboxPanel from "./lib/InboxPanel.svelte";
+  import CalendarPanel from "./lib/CalendarPanel.svelte";
   import Sidebar from "./lib/Sidebar.svelte";
-  import ToastHost from "./lib/ToastHost.svelte";
+  import { Toaster } from "$lib/components/ui/sonner/index.js";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
   const SIDEBAR_STORAGE_KEY = "lazycanvas:sidebar-collapsed";
 
@@ -58,6 +65,25 @@
       errorMsg = err instanceof Error ? err.message : String(err);
     } finally {
       loading = false;
+    }
+
+    try {
+      const info = await UpdateService.CheckForUpdates(false);
+      if (info?.update_available) {
+        const versionLabel = info.latest_version || "A new version";
+        toast.info(
+          `Update available: ${versionLabel}`,
+          0,
+          info.release_url
+            ? {
+                label: "View release",
+                onClick: () => openExternalURL(info.release_url),
+              }
+            : undefined,
+        );
+      }
+    } catch {
+      // Ignore silent startup update check failures.
     }
   });
 
@@ -111,6 +137,7 @@
   }
 </script>
 
+<Tooltip.Provider>
 <main class="app">
   <Sidebar
     active={navSection}
@@ -146,10 +173,7 @@
       {:else if navSection === "inbox"}
         <InboxPanel />
       {:else if navSection === "calendar"}
-        <div class="section-placeholder">
-          <h2 class="section-title">Calendar</h2>
-          <p class="empty">Your Canvas calendar will appear here.</p>
-        </div>
+        <CalendarPanel />
       {:else if selectedCourse}
         <section class="course-detail">
           <header class="course-header">
@@ -229,7 +253,8 @@
   </div>
 </main>
 
-<ToastHost />
+<Toaster position="top-center" closeButton />
+</Tooltip.Provider>
 
 <style>
   .loader,
@@ -268,17 +293,7 @@
     height: 100dvh;
     background: var(--panel);
     color: var(--text);
-    font-family:
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      "Helvetica Neue",
-      Arial,
-      sans-serif,
-      "Apple Color Emoji",
-      "Segoe UI Emoji";
+    font-family: var(--font-sans);
     overflow: hidden;
   }
 
@@ -428,29 +443,6 @@
   .course-tab:focus-visible {
     outline: none;
     box-shadow: inset 0 0 0 2px rgba(227, 36, 52, 0.25);
-  }
-
-  .section-placeholder {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    padding: 2rem;
-    text-align: center;
-  }
-
-  .section-title {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--text-muted);
-  }
-
-  .empty {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 0.95rem;
   }
 
   @media (max-width: 640px) {

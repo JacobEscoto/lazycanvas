@@ -4,11 +4,15 @@
     KeyMinimalisticLinear,
     LinkRoundAngleLinear,
     BroomLinear,
+    SquareTopDownLinear,
   } from "@icons-d2/svelte";
   import {
     CacheService,
     ConfigService,
+    UpdateService,
   } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
+  import type { Info as UpdateInfo } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/updater/models";
+  import { openExternalURL } from "./url";
   import { toast } from "./toast.svelte.ts";
 
   let {
@@ -23,13 +27,18 @@
   let token = $state("");
   let saving = $state(false);
   let loadingConfig = $state(false);
-  let errorMsg = $state("");
-  let successMsg = $state("");
   let clearingCache = $state(false);
-  let cacheMessage = $state("");
-  let cacheError = $state("");
+  let currentVersion = $state("");
+  let checkingUpdates = $state(false);
+  let updateInfo = $state<UpdateInfo | null>(null);
 
   onMount(async () => {
+    try {
+      currentVersion = await UpdateService.GetCurrentVersion();
+    } catch {
+      // Ignore version fetch errors.
+    }
+
     if (!hasConfig) return;
 
     loadingConfig = true;
@@ -37,7 +46,7 @@
       const config = await ConfigService.Load();
       if (config) instituteURL = config.base_url;
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : String(err);
+      toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       loadingConfig = false;
     }
@@ -45,13 +54,11 @@
 
   async function handleSave(event: SubmitEvent) {
     event.preventDefault();
-    errorMsg = "";
-    successMsg = "";
 
     const trimmedURL = instituteURL.trim();
     const trimmedToken = token.trim();
     if (!trimmedURL || !trimmedToken) {
-      errorMsg = "Enter both the Canvas URL and access token.";
+      toast.error("Enter both the Canvas URL and access token.");
       return;
     }
 
@@ -60,11 +67,10 @@
       await ConfigService.Save(trimmedURL, trimmedToken);
       instituteURL = trimmedURL;
       token = "";
-      successMsg = "Canvas connection saved.";
       toast.success("Canvas connection saved.");
       onSaved?.();
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : String(err);
+      toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       saving = false;
     }
@@ -72,18 +78,42 @@
 
   async function clearCache() {
     clearingCache = true;
-    cacheMessage = "";
-    cacheError = "";
     try {
       await CacheService.Clear();
-      cacheMessage =
-        "Canvas cache cleared. The next refresh will fetch fresh data.";
       toast.success("Canvas cache cleared.");
-    } catch (err) {
-      cacheError = err instanceof Error ? err.message : String(err);
+    } catch {
       toast.error("Failed to clear cache.");
     } finally {
       clearingCache = false;
+    }
+  }
+
+  async function checkForUpdates() {
+    checkingUpdates = true;
+    try {
+      const info = await UpdateService.CheckForUpdates(true);
+      updateInfo = info;
+      if (info?.current_version) {
+        currentVersion = info.current_version;
+      }
+      if (info?.update_available) {
+        toast.info(
+          `Update available: ${info.latest_version}`,
+          0,
+          info.release_url
+            ? {
+                label: "View release",
+                onClick: () => openExternalURL(info.release_url),
+              }
+            : undefined,
+        );
+      } else if (info) {
+        toast.success("You are up to date.");
+      }
+    } catch {
+      toast.error("Failed to check for updates.");
+    } finally {
+      checkingUpdates = false;
     }
   }
 </script>
@@ -159,12 +189,6 @@
           </p>
         </div>
 
-        {#if errorMsg}
-          <p class="message error" role="alert">{errorMsg}</p>
-        {:else if successMsg}
-          <p class="message success" role="status">{successMsg}</p>
-        {/if}
-
         <button
           class="primary-action"
           type="submit"
@@ -218,14 +242,52 @@
             <BroomLinear size={16} aria-hidden="true" />
             <span>{clearingCache ? "Clearing cache…" : "Clear cache"}</span>
           </button>
-          {#if cacheMessage}
-            <p class="message success" role="status">{cacheMessage}</p>
-          {:else if cacheError}
-            <p class="message error" role="alert">{cacheError}</p>
-          {/if}
         </div>
       </section>
     {/if}
+
+    <section class="settings-section" aria-labelledby="updates-title">
+      <div class="section-heading">
+        <h2 id="updates-title">Updates</h2>
+        <p>Check GitHub Releases for a newer version of LazyCanvas.</p>
+      </div>
+      {#if currentVersion || updateInfo}
+        <dl class="version-grid">
+          <div class="version-item">
+            <dt>Current version</dt>
+            <dd>
+              {updateInfo?.current_version || currentVersion || "Unknown"}
+            </dd>
+          </div>
+          {#if updateInfo}
+            <div class="version-item">
+              <dt>Latest version</dt>
+              <dd>{updateInfo.latest_version || "Unknown"}</dd>
+            </div>
+          {/if}
+        </dl>
+      {/if}
+      <div class="cache-actions">
+        <button
+          class="secondary-action"
+          type="button"
+          onclick={checkForUpdates}
+          disabled={checkingUpdates || saving}
+        >
+          <span>{checkingUpdates ? "Checking…" : "Check for updates"}</span>
+        </button>
+        {#if updateInfo?.update_available && updateInfo.release_url}
+          <button
+            class="secondary-action"
+            type="button"
+            onclick={() => openExternalURL(updateInfo!.release_url)}
+          >
+            <SquareTopDownLinear size={15} aria-hidden="true" />
+            <span>View release</span>
+          </button>
+        {/if}
+      </div>
+    </section>
   </div>
 </section>
 
@@ -372,20 +434,6 @@
     margin-top: 1rem;
   }
 
-  .message {
-    margin: 0;
-    font-size: 0.8125rem;
-    line-height: 1.45;
-  }
-
-  .message.error {
-    color: var(--error);
-  }
-
-  .message.success {
-    color: var(--success);
-  }
-
   .primary-action,
   .secondary-action {
     min-height: 44px;
@@ -443,6 +491,35 @@
     align-items: center;
     gap: 0.75rem 1rem;
     margin-top: 1rem;
+  }
+
+  .version-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    margin: 1rem 0 0;
+  }
+
+  .version-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .version-item dt {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .version-item dd {
+    margin: 0;
+    color: var(--text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 
   @media (max-width: 640px) {

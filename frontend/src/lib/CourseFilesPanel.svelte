@@ -22,7 +22,7 @@
   } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import { formatError } from "./errors";
   import { toast } from "./toast.svelte.ts";
-  import type { ArrowUp01 } from "@icons-d2/svelte/vadivam";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
 
   let {
     course,
@@ -393,21 +393,17 @@
           <li class="module">
             <div class="module-header">
               <div class="module-check">
-                <label class="module-select">
-                  <input
-                    type="checkbox"
+                <div class="module-select">
+                  <Checkbox
                     checked={moduleSelected(module)}
                     indeterminate={modulePartial(module)}
-                    onchange={() => toggleModule(module)}
+                    onCheckedChange={() => toggleModule(module)}
                     disabled={moduleFiles(module).filter(
                       (file) => file.downloadable,
                     ).length === 0}
                     aria-label={`Select all files in ${module.name}`}
                   />
-                  <span class="visually-hidden">
-                    Select files in {module.name}
-                  </span>
-                </label>
+                </div>
                 <button
                   class="module-toggle"
                   type="button"
@@ -450,10 +446,9 @@
                 {#each moduleFiles(module).map(fileCard) as card (card.file.id)}
                   <li class="file-entry">
                     <label class="file-row">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={selectedIds.has(card.file.id)}
-                        onchange={() => toggleFile(card.file)}
+                        onCheckedChange={() => toggleFile(card.file)}
                         disabled={!card.file.downloadable}
                       />
                       <span
@@ -503,17 +498,16 @@
     <footer class="download-bar">
       <div class="selection-controls">
         <label class="select-all">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={allSelected}
             indeterminate={selectedFiles.length > 0 && !allSelected}
-            onchange={toggleAll}
+            onCheckedChange={toggleAll}
             disabled={allFiles().length === 0}
           />
           <span>Select all</span>
         </label>
         <label class="organize-toggle">
-          <input type="checkbox" bind:checked={organizeByModule} />
+          <Checkbox bind:checked={organizeByModule} />
           <span>By module</span>
         </label>
         <span class="selection-count">
@@ -584,84 +578,8 @@
     min-block-size: 44px;
   }
 
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
   .selection-count {
     white-space: nowrap;
-  }
-
-  input[type="checkbox"] {
-    appearance: none;
-    display: inline-grid;
-    place-content: center;
-    inline-size: 1rem;
-    aspect-ratio: 1;
-    flex: 0 0 1rem;
-    margin: 0;
-    border: 1px solid #697386;
-    border-radius: 4px;
-    background: var(--input);
-    cursor: pointer;
-  }
-
-  input[type="checkbox"]::before {
-    content: "";
-    inline-size: 0.3rem;
-    aspect-ratio: 1;
-    border-radius: 1px;
-    background: var(--panel);
-    scale: 0;
-  }
-
-  input[type="checkbox"]:is(:checked, :indeterminate) {
-    border-color: var(--accent);
-    background: var(--accent);
-  }
-
-  input[type="checkbox"]:checked::before {
-    scale: 1;
-  }
-
-  input[type="checkbox"]:indeterminate::before {
-    inline-size: 0.2rem;
-    scale: 1;
-  }
-
-  input[type="checkbox"]:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-  }
-
-  input[type="checkbox"]:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-
-  @media (forced-colors: active) {
-    input[type="checkbox"] {
-      forced-color-adjust: none;
-      border-color: ButtonText;
-      background: Canvas;
-    }
-
-    input[type="checkbox"]:is(:checked, :indeterminate) {
-      border-color: Highlight;
-      background: Highlight;
-    }
-
-    input[type="checkbox"]:is(:checked, :indeterminate)::before {
-      background: HighlightText;
-    }
   }
 
   .selection-count,
@@ -809,7 +727,7 @@
     outline-offset: 4px;
   }
 
-  .file-row:has(input:disabled) {
+  .file-row:has([data-slot="checkbox"]:disabled) {
     opacity: 0.55;
   }
 

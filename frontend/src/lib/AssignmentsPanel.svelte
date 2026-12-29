@@ -22,6 +22,7 @@
     Assignment,
     Course,
   } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
+  import * as Pagination from "$lib/components/ui/pagination/index.js";
 
   let {
     course,
@@ -557,29 +558,43 @@
     <footer class="list-footer">
       <div class="footer-actions">
         {#if assignments.length > pageSize}
-          <nav class="pagination" aria-label="Assignment pagination">
-            <button
-              class="page-btn"
-              onclick={() => goToPage(currentPage - 1)}
-              disabled={currentPage === 1}
-              aria-label="Previous page"
-              title="Previous page"
-            >
-              <ArrowLeftLinear size={15} />
-            </button>
-            <span class="page-status" aria-live="polite">
-              {currentPage} / {totalPages}
-            </span>
-            <button
-              class="page-btn"
-              onclick={() => goToPage(currentPage + 1)}
-              disabled={currentPage === totalPages}
-              aria-label="Next page"
-              title="Next page"
-            >
-              <ArrowRightLinear size={15} />
-            </button>
-          </nav>
+          <Pagination.Root
+            count={assignments.length}
+            perPage={pageSize}
+            bind:page={currentPage}
+            class="mx-0 w-auto justify-start"
+          >
+            {#snippet children({ pages, currentPage: activePage })}
+              <Pagination.Content>
+                <Pagination.Item>
+                  <Pagination.PrevButton disabled={activePage === 1}>
+                    <ArrowLeftLinear size={15} />
+                  </Pagination.PrevButton>
+                </Pagination.Item>
+                {#each pages as page (page.key)}
+                  {#if page.type === "ellipsis"}
+                    <Pagination.Item>
+                      <Pagination.Ellipsis />
+                    </Pagination.Item>
+                  {:else}
+                    <Pagination.Item>
+                      <Pagination.Link
+                        {page}
+                        isActive={activePage === page.value}
+                      >
+                        {page.value}
+                      </Pagination.Link>
+                    </Pagination.Item>
+                  {/if}
+                {/each}
+                <Pagination.Item>
+                  <Pagination.NextButton disabled={activePage === totalPages}>
+                    <ArrowRightLinear size={15} />
+                  </Pagination.NextButton>
+                </Pagination.Item>
+              </Pagination.Content>
+            {/snippet}
+          </Pagination.Root>
         {/if}
 
         <button
@@ -790,20 +805,21 @@
     width: 56%;
     height: 12px;
     border-radius: 4px;
-    background: #1a212e;
+    background: var(--border);
     animation: pulse 1.4s ease-in-out infinite;
   }
 
   .skeleton-line.short {
     width: 32%;
     height: 10px;
+    background: var(--border);
   }
 
   .skeleton-pill {
     width: 78px;
     height: 20px;
     border-radius: 999px;
-    background: #1a212e;
+    background: var(--border);
     animation: pulse 1.4s ease-in-out infinite;
   }
 
@@ -830,18 +846,9 @@
   .footer-actions {
     display: flex;
     align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 0.75rem;
     width: 100%;
-  }
-
-  .pagination {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.625rem;
-    min-height: 36px;
   }
 
   .export-btn {
@@ -877,42 +884,6 @@
     cursor: not-allowed;
   }
 
-  .page-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--input);
-    color: var(--text-muted);
-    cursor: pointer;
-  }
-
-  .page-btn:hover:not(:disabled) {
-    border-color: var(--text);
-    color: var(--text);
-  }
-
-  .page-btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-
-  .page-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
-  }
-
-  .page-status {
-    min-width: 3.5rem;
-    text-align: center;
-    font-size: 0.78rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-muted);
-  }
-
   .detail-backdrop {
     position: fixed;
     inset: 0;
@@ -930,7 +901,7 @@
     width: calc(100% - 2rem);
     max-width: 560px;
     max-height: 85vh;
-    background: #0f131b;
+    background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 12px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);

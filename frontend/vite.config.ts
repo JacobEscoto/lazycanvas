@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import wails from "@wailsio/runtime/plugins/vite";
+import tailwindcss from "@tailwindcss/vite";
+import path from "node:path";
 
 export default defineConfig({
   server: {
@@ -8,5 +10,11 @@ export default defineConfig({
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
     strictPort: true,
   },
-  plugins: [svelte(), wails("./bindings")],
+  plugins: [tailwindcss(), svelte(), wails("./bindings")],
+  resolve: {
+    alias: {
+      "@": path.resolve("./src"),
+      $lib: path.resolve("./src/lib"),
+    },
+  },
 });

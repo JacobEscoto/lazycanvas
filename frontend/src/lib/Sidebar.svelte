@@ -7,6 +7,7 @@
     SettingsLinear,
   } from "@icons-d2/svelte";
   import AppIcon from "./AppIcon.svelte";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
   let {
     active = "courses",
@@ -75,53 +76,72 @@
   <ul class="nav">
     {#each sections as section}
       <li class="nav-item">
-        <button
-          class="nav-link {section.id === active ? 'active' : ''}"
-          type="button"
-          onclick={() => navigate(section.id)}
-          aria-pressed={section.id === active}
-          title={section.label}
-        >
-          <span class="nav-icon">
-            <section.icon size={18} />
-          </span>
-          {#if !collapsed}
-            <span class="nav-label">{section.label}</span>
-          {/if}
-        </button>
+        <Tooltip.Root disabled={!collapsed}>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <button
+                {...props}
+                class="nav-link {section.id === active ? 'active' : ''}"
+                type="button"
+                onclick={() => navigate(section.id)}
+                aria-pressed={section.id === active}
+                aria-label={section.label}
+              >
+                <span class="nav-icon">
+                  <section.icon size={18} />
+                </span>
+                {#if !collapsed}
+                  <span class="nav-label">{section.label}</span>
+                {/if}
+              </button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content side="right">{section.label}</Tooltip.Content>
+        </Tooltip.Root>
       </li>
     {/each}
   </ul>
 
   <div class="sidebar-footer">
-    <button
-      class="nav-link settings-link {active === 'settings' ? 'active' : ''}"
-      type="button"
-      onclick={() => navigate("settings")}
-      aria-label="Settings"
-      aria-pressed={active === "settings"}
-      title={needsConfig ? "Settings · Canvas setup required" : "Settings"}
-    >
-      <span class="nav-icon">
-        <SettingsLinear size={18} />
-      </span>
-      {#if !collapsed}
-        <span class="nav-label">Settings</span>
-      {/if}
-      {#if needsConfig}
-        <span class="needs-config-dot" aria-hidden="true"></span>
-      {/if}
-    </button>
+    <Tooltip.Root disabled={!collapsed}>
+      <Tooltip.Trigger>
+        {#snippet child({ props })}
+          <button
+            {...props}
+            class="nav-link settings-link {active === 'settings'
+              ? 'active'
+              : ''}"
+            type="button"
+            onclick={() => navigate("settings")}
+            aria-label="Settings"
+            aria-pressed={active === "settings"}
+          >
+            <span class="nav-icon">
+              <SettingsLinear size={18} />
+            </span>
+            {#if !collapsed}
+              <span class="nav-label">Settings</span>
+            {/if}
+            {#if needsConfig}
+              <span class="needs-config-dot" aria-hidden="true"></span>
+            {/if}
+          </button>
+        {/snippet}
+      </Tooltip.Trigger>
+      <Tooltip.Content side="right">
+        {needsConfig ? "Settings · Canvas setup required" : "Settings"}
+      </Tooltip.Content>
+    </Tooltip.Root>
   </div>
 </nav>
 
 <style>
   :root {
-    --panel: #0a0c11;
-    --border: #222a35;
-    --input: #080a0f;
+    --panel: #0a0a0a;
+    --border: #262626;
+    --input: #050505;
     --text: #e8ecf3;
-    --text-muted: #8b94a6;
+    --text-muted: #a1a1aa;
     --accent: #e32434;
     --accent-hover: #f54222;
     --error: #f47272;
@@ -161,6 +181,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    height: 68px;
     padding: 0.75rem 1.5rem;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
@@ -174,7 +195,7 @@
 
   .sidebar.collapsed .brand {
     justify-content: center;
-    padding: 1rem 0;
+    padding: 0;
     gap: 0;
   }
 
@@ -231,7 +252,7 @@
   }
 
   .toggle:hover {
-    background: #0f131d;
+    background: #171717;
     color: var(--text);
   }
 
@@ -302,12 +323,12 @@
   }
 
   .nav-link:hover {
-    background: #0f131d;
+    background: #171717;
     color: var(--text);
   }
 
   .nav-link.active {
-    background: #0f131d;
+    background: #171717;
     color: var(--text);
   }
 
@@ -346,6 +367,9 @@
     }
     .sidebar.collapsed {
       width: 72px;
+    }
+    .brand {
+      height: 60px;
     }
     .brand-name {
       font-size: 1rem;
