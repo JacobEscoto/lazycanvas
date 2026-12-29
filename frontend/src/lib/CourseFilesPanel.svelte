@@ -23,6 +23,7 @@
   import { formatError } from "./errors";
   import { toast } from "./toast.svelte.ts";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   let {
     course,
@@ -370,8 +371,37 @@
 <section class="files-panel">
   <div class="files-content">
     {#if loading}
-      <div class="content-state" aria-busy="true" role="status">
-        Loading files…
+      <div
+        class="modules-list"
+        aria-busy="true"
+        role="status"
+        aria-label="Loading files"
+      >
+        {#each [0, 1, 2] as modIdx (modIdx)}
+          <div class="module" aria-hidden="true">
+            <div class="module-header">
+              <div class="module-check">
+                <Skeleton class="size-4 rounded-[4px]" />
+                <Skeleton class="h-3.5 w-44" />
+              </div>
+              <Skeleton class="h-3 w-12" />
+            </div>
+            {#if modIdx === 0}
+              <div class="file-list">
+                {#each [0, 1, 2] as fileIdx (fileIdx)}
+                  <div class="file-entry">
+                    <div class="file-row">
+                      <Skeleton class="size-4 rounded-[4px]" />
+                      <Skeleton class="size-9 rounded-md" />
+                      <Skeleton class="h-3.5 w-[55%]" />
+                      <Skeleton class="h-3 w-12" />
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/each}
       </div>
     {:else if loadFailed && !hasLoaded}
       <div class="content-state">

@@ -314,8 +314,8 @@
   .settings-header {
     display: flex;
     align-items: center;
-    min-height: 64px;
-    padding: 0.75rem 1.5rem;
+    height: var(--header-height);
+    padding: 0 1.5rem;
     border-bottom: 1px solid var(--border);
     background: var(--panel);
     flex-shrink: 0;

@@ -16,6 +16,7 @@
   import { toast } from "./toast.svelte.ts";
   import { CalendarService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
   import type { CalendarEvent } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   type ViewMode = "month" | "agenda";
   type AgendaRange = "all" | "7" | "30";
@@ -572,23 +573,18 @@
       aria-label="Loading calendar"
     >
       <div class="skeleton-toolbar" aria-hidden="true">
-        <div class="skeleton-title"></div>
-        <div class="skeleton-controls"></div>
+        <Skeleton class="h-[22px] w-[180px]" />
+        <Skeleton class="h-[30px] w-[140px]" />
       </div>
       <div class="skeleton-calendar" aria-hidden="true">
         {#each Array.from({ length: 35 }, (_, i) => i) as idx (idx)}
-          <div class="skeleton-cell"></div>
+          <Skeleton class="h-full w-full rounded-none" />
         {/each}
       </div>
     </div>
   {:else if loadFailed && events === null}
     <div class="state-message">
-      <button
-        type="button"
-        class="retry-btn"
-        onclick={load}
-        disabled={loading}
-      >
+      <button type="button" class="retry-btn" onclick={load} disabled={loading}>
         Try again
       </button>
     </div>
@@ -983,7 +979,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.75rem 1.5rem;
+    height: var(--header-height);
+    padding: 0 1.5rem;
     border-bottom: 1px solid var(--border);
     background: var(--panel);
     flex-shrink: 0;
@@ -1099,22 +1096,6 @@
     justify-content: space-between;
   }
 
-  .skeleton-title {
-    width: 180px;
-    height: 22px;
-    border-radius: 4px;
-    background: var(--border);
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-
-  .skeleton-controls {
-    width: 140px;
-    height: 30px;
-    border-radius: var(--radius);
-    background: var(--border);
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-
   .skeleton-calendar {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -1125,21 +1106,6 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     overflow: hidden;
-  }
-
-  .skeleton-cell {
-    background: var(--panel);
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-
-  @keyframes pulse {
-    0%,
-    100% {
-      opacity: 0.55;
-    }
-    50% {
-      opacity: 1;
-    }
   }
 
   /* Month view */
@@ -1971,12 +1937,6 @@
     .agenda-card:hover .card-arrow {
       transform: none;
     }
-
-    .skeleton-title,
-    .skeleton-controls,
-    .skeleton-cell {
-      animation: none;
-    }
   }
 
   @media (max-width: 960px) {
@@ -1993,7 +1953,9 @@
 
   @media (max-width: 640px) {
     .panel-header {
-      padding: 0.625rem 1rem;
+      height: auto;
+      min-height: var(--header-height);
+      padding: 0.5rem 1rem;
       flex-wrap: wrap;
       gap: 0.625rem;
     }

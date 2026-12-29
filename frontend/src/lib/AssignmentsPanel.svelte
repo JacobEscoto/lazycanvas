@@ -23,6 +23,7 @@
     Course,
   } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import * as Pagination from "$lib/components/ui/pagination/index.js";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   let {
     course,
@@ -392,10 +393,10 @@
       {#each [0, 1, 2, 3, 4] as idx (idx)}
         <div class="card-skeleton" aria-hidden="true">
           <div class="skeleton-left">
-            <div class="skeleton-line"></div>
-            <div class="skeleton-line short"></div>
+            <Skeleton class="h-3 w-[56%]" />
+            <Skeleton class="h-2.5 w-[32%]" />
           </div>
-          <div class="skeleton-pill"></div>
+          <Skeleton class="h-5 w-[78px] rounded-full" />
         </div>
       {/each}
     </div>
@@ -532,7 +533,16 @@
         <div class="description-section">
           <h3 class="section-label">Summary</h3>
           {#if loadingDetail && !detailSummary.description}
-            <p class="detail-description muted">Loading description…</p>
+            <div
+              class="flex flex-col gap-2 py-1"
+              aria-busy="true"
+              role="status"
+              aria-label="Loading description"
+            >
+              <Skeleton class="h-3 w-full" />
+              <Skeleton class="h-3 w-[88%]" />
+              <Skeleton class="h-3 w-[64%]" />
+            </div>
           {:else if detailSummary.description}
             <p class="detail-description">{detailSummary.description}</p>
           {:else}
@@ -801,38 +811,6 @@
     flex: 1;
   }
 
-  .skeleton-line {
-    width: 56%;
-    height: 12px;
-    border-radius: 4px;
-    background: var(--border);
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-
-  .skeleton-line.short {
-    width: 32%;
-    height: 10px;
-    background: var(--border);
-  }
-
-  .skeleton-pill {
-    width: 78px;
-    height: 20px;
-    border-radius: 999px;
-    background: var(--border);
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-
-  @keyframes pulse {
-    0%,
-    100% {
-      opacity: 0.55;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-
   .list-footer {
     display: flex;
     flex-direction: column;
@@ -1096,11 +1074,6 @@
     .card,
     .detail-link-btn {
       transition: none;
-    }
-
-    .skeleton-line,
-    .skeleton-pill {
-      animation: none;
     }
   }
 

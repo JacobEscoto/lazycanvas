@@ -16,6 +16,7 @@
   import { toast } from "./toast.svelte.ts";
   import { InboxService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
   import type { InboxItem } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   type Filter = "all" | "upcoming" | "graded" | "announcements";
 
@@ -44,7 +45,9 @@
     loadFailed = false;
     try {
       const inbox = await InboxService.GetInbox();
-      inboxItems = (inbox ?? []).filter((item): item is InboxItem => item !== null);
+      inboxItems = (inbox ?? []).filter(
+        (item): item is InboxItem => item !== null,
+      );
       upcomingItems = inboxItems.filter(isUpcomingItem);
     } catch (err) {
       loadFailed = true;
@@ -333,7 +336,11 @@
       >
         Announcements
       </button>
-      <RefreshButton onRefresh={handleRefresh} inline disabled={loading || refreshing} />
+      <RefreshButton
+        onRefresh={handleRefresh}
+        inline
+        disabled={loading || refreshing}
+      />
     </div>
   </header>
 
@@ -342,11 +349,11 @@
       {#each [0, 1, 2, 3] as idx (idx)}
         <div class="card-skeleton" aria-hidden="true">
           <div class="skeleton-row">
-            <div class="skeleton-pill"></div>
-            <div class="skeleton-time"></div>
+            <Skeleton class="h-[18px] w-[84px] rounded-full" />
+            <Skeleton class="h-2.5 w-[110px]" />
           </div>
-          <div class="skeleton-line"></div>
-          <div class="skeleton-line medium"></div>
+          <Skeleton class="h-3 w-full" />
+          <Skeleton class="h-3 w-[72%]" />
         </div>
       {/each}
     </div>
@@ -492,7 +499,6 @@
       {/if}
     </div>
   {/if}
-
 </section>
 
 <style>
@@ -520,7 +526,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.75rem 1.5rem;
+    height: var(--header-height);
+    padding: 0 1.5rem;
     border-bottom: 1px solid var(--border);
     background: var(--panel);
     flex-shrink: 0;
@@ -777,43 +784,6 @@
     justify-content: space-between;
   }
 
-  .skeleton-pill {
-    width: 84px;
-    height: 18px;
-    border-radius: 999px;
-    background: var(--border);
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-
-  .skeleton-time {
-    width: 110px;
-    height: 10px;
-    border-radius: 4px;
-    background: var(--border);
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-
-  .skeleton-line {
-    height: 12px;
-    border-radius: 4px;
-    background: var(--border);
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-
-  .skeleton-line.medium {
-    width: 72%;
-  }
-
-  @keyframes pulse {
-    0%,
-    100% {
-      opacity: 0.55;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-
   .empty {
     display: flex;
     flex: 1;
@@ -1037,17 +1007,11 @@
     .card:hover .card-arrow {
       transform: none;
     }
-
-    .skeleton-pill,
-    .skeleton-time,
-    .skeleton-line {
-      animation: none;
-    }
   }
 
   @media (max-width: 640px) {
     .panel-header {
-      padding: 0.625rem 1rem;
+      padding: 0 1rem;
       flex-wrap: wrap;
       gap: 0.625rem;
     }

@@ -64,6 +64,7 @@
   --error: #f47272;
   --success: #4ade80;
   --radius: 6px;
+  --header-height: 68px;
 
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
@@ -129,4 +130,10 @@
   position: fixed;
   inset: 0;
   z-index: -1;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --header-height: 60px;
+  }
 }

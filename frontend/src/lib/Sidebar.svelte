@@ -181,8 +181,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 68px;
-    padding: 0.75rem 1.5rem;
+    height: var(--header-height);
+    padding: 0rem 1.5rem;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
@@ -367,9 +367,6 @@
     }
     .sidebar.collapsed {
       width: 72px;
-    }
-    .brand {
-      height: 60px;
     }
     .brand-name {
       font-size: 1rem;

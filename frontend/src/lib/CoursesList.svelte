@@ -5,6 +5,7 @@
   import { CoursesService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
   import type { Course } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import RefreshButton from "./RefreshButton.svelte";
+  import { Skeleton } from "$lib/components/ui/skeleton/index.js";
 
   let {
     onSelectCourse,
@@ -116,10 +117,10 @@
     >
       {#each [0, 1, 2, 3] as idx (idx)}
         <div class="course-skeleton" aria-hidden="true">
-          <div class="skeleton-banner"></div>
+          <Skeleton class="h-10 w-1 rounded-[2px]" />
           <div class="skeleton-body">
-            <div class="skeleton-line short"></div>
-            <div class="skeleton-line"></div>
+            <Skeleton class="h-2.5 w-[24%]" />
+            <Skeleton class="h-3 w-[70%]" />
           </div>
         </div>
       {/each}
@@ -186,7 +187,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.75rem 1.5rem;
+    height: var(--header-height);
+    padding: 0 1.5rem;
     border-bottom: 1px solid var(--border);
     background: var(--panel);
     flex-shrink: 0;
@@ -351,41 +353,10 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .skeleton-banner {
-    width: 4px;
-    height: 2.5rem;
-    border-radius: 2px;
-    background: #1a212e;
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-
   .skeleton-body {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-  }
-
-  .skeleton-line {
-    width: 70%;
-    height: 12px;
-    border-radius: 3px;
-    background: #1a212e;
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-
-  .skeleton-line.short {
-    width: 24%;
-    height: 9px;
-  }
-
-  @keyframes pulse {
-    0%,
-    100% {
-      opacity: 0.55;
-    }
-    50% {
-      opacity: 1;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -404,16 +375,11 @@
     .course-row:focus-visible .course-arrow {
       transform: none;
     }
-
-    .skeleton-banner,
-    .skeleton-line {
-      animation: none;
-    }
   }
 
   @media (max-width: 640px) {
     .list-header {
-      padding: 0.625rem 1rem;
+      padding: 0 1rem;
     }
 
     .list {
