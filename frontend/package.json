@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@icons-d2/svelte": "^0.1.0",
-    "@wailsio/runtime": "3.0.0"
+    "@wailsio/runtime": "3.2.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.0.0",
