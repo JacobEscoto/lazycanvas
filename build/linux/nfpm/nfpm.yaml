@@ -3,7 +3,7 @@
 #
 # The lines below are called `modelines`. See `:help modeline`
 
-name: "LazyCanvas"
+name: "lazycanvas"
 arch: ${GOARCH}
 platform: "linux"
 version: "0.1.0"
@@ -11,8 +11,8 @@ section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
 description: "Organize your Canvas LMS studies: manage local configuration, inspect active courses, and track upcoming assignments."
-vendor: "JacobEscoto"
-homepage: "https://wails.io"
+vendor: "Jacob Escoto"
+homepage: "https://github.com/JacobEscoto/lazycanvas"
 license: "GPL-3.0"
 release: "1"
 

@@ -1,0 +1,208 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-cli:
+    name: CLI (${{ matrix.os }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - os: linux
+            goos: linux
+            goarch: amd64
+            bin: lzc
+          - os: windows
+            goos: windows
+            goarch: amd64
+            bin: lzc.exe
+          - os: macos-arm64
+            goos: darwin
+            goarch: arm64
+            bin: lzc
+          - os: macos-amd64
+            goos: darwin
+            goarch: amd64
+            bin: lzc
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build lzc
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: 0
+        run: go build -trimpath -ldflags="-s -w" -o dist/${{ matrix.bin }} ./cli
+
+      - name: Package binary
+        shell: bash
+        run: |
+          cd dist
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            zip "lzc-${{ matrix.os }}.zip" "${{ matrix.bin }}"
+          else
+            tar -czf "lzc-${{ matrix.os }}.tar.gz" "${{ matrix.bin }}"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lzc-${{ matrix.os }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+
+  build-desktop:
+    name: Desktop (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-amd64
+            runner: ubuntu-latest
+          - name: windows-amd64
+            runner: windows-latest
+          - name: macos-universal
+            runner: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+          }
+
+      - name: Install Wails v3 CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(sed -n 's/^  version: "\([^"]*\)".*/\1/p' build/config.yml | head -n 1)"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Sync packaging metadata
+        run: node .github/scripts/sync-version.mjs "${{ steps.version.outputs.version }}"
+
+      - name: Package Linux app
+        if: runner.os == 'Linux'
+        run: wails3 task package
+
+      - name: Package Windows app
+        if: runner.os == 'Windows'
+        run: wails3 task package
+
+      - name: Package macOS app
+        if: runner.os == 'macOS'
+        run: |
+          wails3 task darwin:package:universal
+          wails3 task darwin:create:dmg
+
+      - name: Stage release artifacts
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p release
+          cp bin/lazycanvas-x86_64.AppImage "release/lazycanvas-${VERSION}-linux-x86_64.AppImage"
+          cp bin/lazycanvas.deb "release/lazycanvas-${VERSION}-linux-amd64.deb"
+          cp bin/lazycanvas.rpm "release/lazycanvas-${VERSION}-linux-amd64.rpm"
+          cp bin/lazycanvas.pkg.tar.zst "release/lazycanvas-${VERSION}-linux-amd64.pkg.tar.zst"
+          ls -lh release
+
+      - name: Stage release artifacts
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p release
+          cp bin/lazycanvas-amd64-installer.exe "release/lazycanvas-${VERSION}-windows-amd64-installer.exe"
+          ls -lh release
+
+      - name: Stage release artifacts
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p release
+          cp bin/lazycanvas.dmg "release/lazycanvas-${VERSION}-macos-universal.dmg"
+          ditto -c -k --sequesterRsrc --keepParent bin/lazycanvas.app "release/lazycanvas-${VERSION}-macos-universal.zip"
+          ls -lh release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lazycanvas-desktop-${{ matrix.name }}
+          path: release/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-cli, build-desktop]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*
