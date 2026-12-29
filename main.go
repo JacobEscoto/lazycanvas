@@ -14,6 +14,7 @@ var assets embed.FS
 
 func main() {
 	modulesService := &services.ModulesService{}
+	exportService := &services.ExportService{}
 
 	app := application.New(application.Options{
 		Name:        "LazyCanvas",
@@ -25,6 +26,7 @@ func main() {
 			application.NewService(&services.InboxService{}),
 			application.NewService(modulesService),
 			application.NewService(&services.CacheService{}),
+			application.NewService(exportService),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -43,6 +45,16 @@ func main() {
 		dialog.SetTitle("Select download folder")
 		dialog.CanChooseDirectories(true)
 		dialog.CanChooseFiles(false)
+		dialog.CanCreateDirectories(true)
+
+		return dialog.PromptForSingleSelection()
+	}
+
+	exportService.SelectSaveFile = func(defaultFilename string) (string, error) {
+		dialog := app.Dialog.SaveFile()
+		dialog.SetMessage("Export course grades")
+		dialog.SetFilename(defaultFilename)
+		dialog.AddFilter("Excel Workbook (*.xlsx)", "*.xlsx")
 		dialog.CanCreateDirectories(true)
 
 		return dialog.PromptForSingleSelection()

@@ -5,6 +5,7 @@ import * as AssignmentsService from "./assignmentsservice.js";
 import * as CacheService from "./cacheservice.js";
 import * as ConfigService from "./configservice.js";
 import * as CoursesService from "./coursesservice.js";
+import * as ExportService from "./exportservice.js";
 import * as InboxService from "./inboxservice.js";
 import * as ModulesService from "./modulesservice.js";
 export {
@@ -12,6 +13,7 @@ export {
     CacheService,
     ConfigService,
     CoursesService,
+    ExportService,
     InboxService,
     ModulesService
 };
