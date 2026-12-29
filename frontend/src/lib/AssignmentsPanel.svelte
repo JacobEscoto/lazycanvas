@@ -37,28 +37,26 @@
   let assignments = $state<Assignment[] | null>(null);
   let loading = $state(true);
   let refreshing = $state(false);
-  let errorMsg = $state("");
+  let loadFailed = $state(false);
   let currentPage = $state(1);
   const pageSize = 15;
 
   let isDetailOpen = $state(false);
   let openAssignment = $state<Assignment | null>(null);
   let loadingDetail = $state(false);
-  let detailError = $state("");
   let exporting = $state(false);
-  let exportError = $state("");
-  let exportMessage = $state("");
 
   async function load() {
     if (!course) return;
     currentPage = 1;
     loading = true;
-    errorMsg = "";
+    loadFailed = false;
     try {
       const data = await AssignmentsService.GetAssignments(course.id);
       assignments = (data ?? []).filter((a): a is Assignment => a !== null);
     } catch (err) {
-      errorMsg = formatError(err, "Failed to load assignments");
+      loadFailed = true;
+      toast.error(formatError(err, "Failed to load assignments"));
     } finally {
       loading = false;
     }
@@ -71,19 +69,18 @@
   async function handleRefresh() {
     if (!course) return;
     refreshing = true;
-    errorMsg = "";
     try {
       const data = await AssignmentsService.RefreshAssignments(course.id);
       assignments = (data ?? []).filter(
         (item): item is Assignment => item !== null,
       );
+      loadFailed = false;
       currentPage = Math.min(
         currentPage,
         Math.max(1, Math.ceil(assignments.length / pageSize)),
       );
     } catch (err) {
-      errorMsg = formatError(err, "Failed to refresh assignments");
-      if (assignments?.length) toast.error("Failed to refresh assignments");
+      toast.error(formatError(err, "Failed to refresh assignments"));
     } finally {
       refreshing = false;
     }
@@ -105,8 +102,6 @@
     if (!course || exporting) return;
 
     exporting = true;
-    exportError = "";
-    exportMessage = "";
     try {
       const outputPath = await ExportService.SelectGradesSavePath(
         exportFilename(course),
@@ -304,7 +299,6 @@
     if (!course) return;
     isDetailOpen = true;
     openAssignment = clicked;
-    detailError = "";
     loadingDetail = true;
     try {
       const data = await AssignmentsService.GetAssignmentByID(
@@ -317,10 +311,10 @@
           submission: data.submission ?? clicked.submission,
         };
       } else {
-        detailError = "Could not load full assignment details.";
+        toast.error("Could not load full assignment details.");
       }
     } catch (err) {
-      detailError = err instanceof Error ? err.message : String(err);
+      toast.error(formatError(err, "Failed to load assignment details"));
     } finally {
       loadingDetail = false;
     }
@@ -329,7 +323,6 @@
   function closeDetail() {
     isDetailOpen = false;
     openAssignment = null;
-    detailError = "";
   }
 
   function handleKeydown(event: KeyboardEvent) {
@@ -405,20 +398,13 @@
         </div>
       {/each}
     </div>
+  {:else if loadFailed && assignments === null}
+    <div class="state-message">
+      <button class="retry-btn" onclick={load} disabled={loading}>
+        Try again
+      </button>
+    </div>
   {:else}
-    {#if errorMsg}
-      <div class="refresh-error" role="alert">
-        <p>{errorMsg}</p>
-        <button
-          class="retry-btn"
-          onclick={assignments === null ? load : handleRefresh}
-          disabled={loading || refreshing}
-        >
-          Try again
-        </button>
-      </div>
-    {/if}
-
     {#if assignments && assignments.length === 0}
       <div class="state-message">
         <p>No assignments found for this course.</p>
@@ -542,10 +528,6 @@
           {/if}
         </dl>
 
-        {#if detailError}
-          <p class="detail-note error">{detailError}</p>
-        {/if}
-
         <div class="description-section">
           <h3 class="section-label">Summary</h3>
           {#if loadingDetail && !detailSummary.description}
@@ -573,12 +555,6 @@
 
   {#if assignments && assignments.length > 0}
     <footer class="list-footer">
-      {#if exportError}
-        <p class="export-feedback error" role="alert">{exportError}</p>
-      {:else if exportMessage}
-        <p class="export-feedback" role="status">{exportMessage}</p>
-      {/if}
-
       <div class="footer-actions">
         {#if assignments.length > pageSize}
           <nav class="pagination" aria-label="Assignment pagination">
@@ -656,24 +632,6 @@
     margin: 0;
     max-width: 28rem;
     line-height: 1.5;
-  }
-
-  .refresh-error {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin: 0.5rem 1.5rem;
-    padding: 0.625rem 0.75rem;
-    border: 1px solid rgba(248, 113, 113, 0.35);
-    border-radius: var(--radius);
-    background: rgba(248, 113, 113, 0.08);
-    color: var(--error);
-    font-size: 0.8125rem;
-  }
-
-  .refresh-error p {
-    margin: 0;
   }
 
   .retry-btn {
@@ -884,20 +842,6 @@
     justify-content: center;
     gap: 0.625rem;
     min-height: 36px;
-  }
-
-  .export-feedback {
-    max-width: 100%;
-    margin: 0;
-    color: var(--success);
-    font-size: 0.78rem;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-    text-align: center;
-  }
-
-  .export-feedback.error {
-    color: var(--error);
   }
 
   .export-btn {
@@ -1118,12 +1062,6 @@
     font-weight: 500;
     color: var(--text);
     line-height: 1.35;
-  }
-
-  .detail-note.error {
-    margin: 0;
-    font-size: 0.825rem;
-    color: var(--error);
   }
 
   .description-section {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { formatError } from "./errors";
+  import { toast } from "./toast.svelte.ts";
   import { CoursesService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
   import type { Course } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import RefreshButton from "./RefreshButton.svelte";
@@ -27,17 +28,18 @@
   let courses = $state<Course[] | null>(null);
   let loading = $state(true);
   let refreshing = $state(false);
-  let errorMsg = $state("");
+  let loadFailed = $state(false);
 
   async function load() {
     loading = true;
-    errorMsg = "";
+    loadFailed = false;
     try {
       const data = await CoursesService.GetCourses();
       const loaded = (data ?? []).filter((c): c is Course => c !== null);
       courses = loaded;
     } catch (err) {
-      errorMsg = formatError(err, "Failed to load courses");
+      loadFailed = true;
+      toast.error(formatError(err, "Failed to load courses"));
     } finally {
       loading = false;
     }
@@ -49,14 +51,14 @@
 
   async function handleRefresh() {
     refreshing = true;
-    errorMsg = "";
     try {
       const data = await CoursesService.RefreshCourses();
       courses = (data ?? []).filter(
         (course): course is Course => course !== null,
       );
+      loadFailed = false;
     } catch (err) {
-      errorMsg = formatError(err, "Failed to refresh courses");
+      toast.error(formatError(err, "Failed to refresh courses"));
     } finally {
       refreshing = false;
     }
@@ -122,20 +124,13 @@
         </div>
       {/each}
     </div>
+  {:else if loadFailed && courses === null}
+    <div class="state-message">
+      <button class="retry-btn" onclick={load} disabled={loading}>
+        Try again
+      </button>
+    </div>
   {:else}
-    {#if errorMsg}
-      <div class="refresh-error" role="alert">
-        <p>{errorMsg}</p>
-        <button
-          class="retry-btn"
-          onclick={courses === null ? load : handleRefresh}
-          disabled={loading || refreshing}
-        >
-          Try again
-        </button>
-      </div>
-    {/if}
-
     {#if courses && courses.length === 0}
       <div class="state-message">
         <p>No courses found right now.</p>
@@ -232,24 +227,6 @@
     margin: 0;
     max-width: 28rem;
     line-height: 1.5;
-  }
-
-  .refresh-error {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin: 0.75rem 1.5rem 0;
-    padding: 0.625rem 0.75rem;
-    border: 1px solid rgba(248, 113, 113, 0.35);
-    border-radius: var(--radius);
-    background: rgba(248, 113, 113, 0.08);
-    color: var(--error);
-    font-size: 0.8125rem;
-  }
-
-  .refresh-error p {
-    margin: 0;
   }
 
   .retry-btn {

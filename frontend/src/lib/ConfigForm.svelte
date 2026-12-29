@@ -5,6 +5,7 @@
     LinkRoundAngleLinear,
   } from "@icons-d2/svelte";
   import { CacheService, ConfigService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
+  import { toast } from "./toast.svelte.ts";
 
   let {
     hasConfig = false,
@@ -19,11 +20,7 @@
   let saving = $state(false);
   let instituteURL = $state("");
   let token = $state("");
-  let errorMsg = $state("");
-  let successMsg = $state("");
   let clearingCache = $state(false);
-  let cacheMessage = $state("");
-  let cacheError = $state("");
 
   function isDirty() {
     return instituteURL.trim() !== "" || token.trim() !== "";
@@ -58,13 +55,11 @@
     }
 
     clearingCache = true;
-    cacheMessage = "";
-    cacheError = "";
     try {
       await CacheService.Clear();
-      cacheMessage = "Canvas cache cleared.";
+      toast.success("Canvas cache cleared.");
     } catch (err) {
-      cacheError = err instanceof Error ? err.message : String(err);
+      toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       clearingCache = false;
     }
@@ -72,14 +67,12 @@
 
   async function handleSave(event: SubmitEvent) {
     event.preventDefault();
-    errorMsg = "";
-    successMsg = "";
 
     const trimmedURL = instituteURL.trim();
     const trimmedToken = token.trim();
 
     if (!trimmedURL || !trimmedToken) {
-      errorMsg = "Both the Canvas URL and access token are required.";
+      toast.error("Both the Canvas URL and access token are required.");
       return;
     }
 
@@ -88,10 +81,10 @@
       await ConfigService.Save(trimmedURL, trimmedToken);
       instituteURL = "";
       token = "";
-      successMsg = "Configuration saved successfully.";
+      toast.success("Configuration saved successfully.");
       onSaved?.();
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : String(err);
+      toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       saving = false;
     }
@@ -141,12 +134,6 @@
         />
       </div>
 
-      {#if errorMsg}
-        <p class="msg error" role="alert">{errorMsg}</p>
-      {:else if successMsg}
-        <p class="msg success">{successMsg}</p>
-      {/if}
-
       <button type="submit" class="button" disabled={saving}>
         {saving
           ? "Saving..."
@@ -166,11 +153,6 @@
         >
           {clearingCache ? "Clearing cache…" : "Clear cache"}
         </button>
-        {#if cacheMessage}
-          <p class="msg success" role="status">{cacheMessage}</p>
-        {:else if cacheError}
-          <p class="msg error" role="alert">{cacheError}</p>
-        {/if}
       </div>
     {/if}
   </section>
@@ -308,20 +290,6 @@
   input:disabled {
     opacity: 0.7;
     cursor: not-allowed;
-  }
-
-  .msg {
-    margin: 0;
-    font-size: 0.8125rem;
-    line-height: 1.45;
-  }
-
-  .msg.error {
-    color: var(--error);
-  }
-
-  .msg.success {
-    color: var(--success);
   }
 
   .button {

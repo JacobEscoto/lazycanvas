@@ -13,6 +13,7 @@
   import RefreshButton from "./RefreshButton.svelte";
   import { openExternalURL } from "./url";
   import { formatError } from "./errors";
+  import { toast } from "./toast.svelte.ts";
   import { InboxService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
   import type { InboxItem } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
 
@@ -22,7 +23,7 @@
   let upcomingItems = $state<InboxItem[] | null>(null);
   let loading = $state(true);
   let refreshing = $state(false);
-  let errorMsg = $state("");
+  let loadFailed = $state(false);
   let filter = $state<Filter>("all");
   let openItemKey = $state<string | null>(null);
 
@@ -40,13 +41,14 @@
 
   async function load() {
     loading = true;
-    errorMsg = "";
+    loadFailed = false;
     try {
       const inbox = await InboxService.GetInbox();
       inboxItems = (inbox ?? []).filter((item): item is InboxItem => item !== null);
       upcomingItems = inboxItems.filter(isUpcomingItem);
     } catch (err) {
-      errorMsg = formatError(err, "Failed to load inbox");
+      loadFailed = true;
+      toast.error(formatError(err, "Failed to load inbox"));
     } finally {
       loading = false;
     }
@@ -58,7 +60,6 @@
 
   async function handleRefresh() {
     refreshing = true;
-    errorMsg = "";
     try {
       if (filter === "upcoming") {
         const upcoming = await InboxService.RefreshUpcomingEvents();
@@ -72,8 +73,9 @@
         );
         upcomingItems = inboxItems.filter(isUpcomingItem);
       }
+      loadFailed = false;
     } catch (err) {
-      errorMsg = formatError(err, "Failed to refresh inbox");
+      toast.error(formatError(err, "Failed to refresh inbox"));
     } finally {
       refreshing = false;
     }
@@ -348,23 +350,13 @@
         </div>
       {/each}
     </div>
+  {:else if loadFailed && inboxItems === null}
+    <div class="state-message">
+      <button class="retry-btn" onclick={load} disabled={loading}>
+        Try again
+      </button>
+    </div>
   {:else}
-    {#if errorMsg}
-      {#if inboxItems === null}
-        <div class="state-message error" role="alert">
-          <p>{errorMsg}</p>
-          <button class="retry-btn" onclick={load} disabled={loading}>Try again</button>
-        </div>
-      {:else}
-        <div class="refresh-error" role="alert">
-          <p>{errorMsg}</p>
-          <button class="retry-btn" onclick={handleRefresh} disabled={refreshing}>
-            Try again
-          </button>
-        </div>
-      {/if}
-    {/if}
-
     {#if inboxItems !== null}
       {#if allRead}
         <div class="empty">
@@ -598,24 +590,6 @@
     box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
   }
 
-  .refresh-error {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin: 0.75rem 1.5rem 0;
-    padding: 0.625rem 0.75rem;
-    border: 1px solid rgba(248, 113, 113, 0.35);
-    border-radius: var(--radius);
-    background: rgba(248, 113, 113, 0.08);
-    color: var(--error);
-    font-size: 0.8125rem;
-  }
-
-  .refresh-error p {
-    margin: 0;
-  }
-
   .state-message {
     display: flex;
     flex-direction: column;
@@ -626,16 +600,6 @@
     text-align: center;
     color: var(--text-muted);
     font-size: 0.9rem;
-  }
-
-  .state-message p {
-    margin: 0;
-    max-width: 28rem;
-    line-height: 1.5;
-  }
-
-  .state-message.error {
-    color: var(--error);
   }
 
   .retry-btn {

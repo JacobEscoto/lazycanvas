@@ -40,12 +40,10 @@
   let loading = $state(true);
   let refreshing = $state(false);
   let hasLoaded = $state(false);
-  let errorMsg = $state("");
+  let loadFailed = $state(false);
   let selectedIds = $state<Set<number>>(new Set());
   let downloading = $state(false);
   let choosingFolder = $state(false);
-  let downloadError = $state("");
-  let downloadMessage = $state("");
   let organizeByModule = $state(true);
 
   let downloadTotal = $state(0);
@@ -70,16 +68,15 @@
 
   async function load() {
     loading = true;
-    errorMsg = "";
-    downloadError = "";
-    downloadMessage = "";
+    loadFailed = false;
     try {
       modules = cleanModules(await ModulesService.GetModules(course.id));
       hasLoaded = true;
       selectedIds = new Set();
       expandedModules = new Set(modules.length > 0 ? [modules[0].id] : []);
     } catch (err) {
-      errorMsg = formatError(err, "Failed to load course files");
+      loadFailed = true;
+      toast.error(formatError(err, "Failed to load course files"));
     } finally {
       loading = false;
     }
@@ -100,17 +97,14 @@
 
   async function handleRefresh() {
     refreshing = true;
-    errorMsg = "";
-    downloadError = "";
-    downloadMessage = "";
     try {
       modules = cleanModules(await ModulesService.RefreshModules(course.id));
       hasLoaded = true;
+      loadFailed = false;
       selectedIds = new Set();
       expandedModules = new Set(modules.length > 0 ? [modules[0].id] : []);
     } catch (err) {
-      errorMsg = formatError(err, "Failed to refresh course files");
-      if (hasLoaded) toast.error("Failed to refresh course files");
+      toast.error(formatError(err, "Failed to refresh course files"));
     } finally {
       refreshing = false;
     }
@@ -196,8 +190,6 @@
     const filesToDownload = [...selectedFiles];
     downloading = true;
     choosingFolder = true;
-    downloadError = "";
-    downloadMessage = "";
 
     try {
       const targetDir = await ModulesService.SelectDownloadDir();
@@ -377,26 +369,12 @@
 
 <section class="files-panel">
   <div class="files-content">
-    {#if errorMsg && hasLoaded}
-      <div class="refresh-error" role="alert">
-        <p>{errorMsg}</p>
-        <button
-          class="retry-btn"
-          type="button"
-          onclick={hasLoaded ? handleRefresh : load}
-          disabled={loading || refreshing}
-        >
-          Try again
-        </button>
-      </div>
-    {/if}
     {#if loading}
       <div class="content-state" aria-busy="true" role="status">
         Loading files…
       </div>
-    {:else if errorMsg && !hasLoaded}
-      <div class="content-state error">
-        <p>{errorMsg}</p>
+    {:else if loadFailed && !hasLoaded}
+      <div class="content-state">
         <button class="retry-btn" onclick={load}>Try again</button>
       </div>
     {:else if !hasFiles}
@@ -881,24 +859,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .refresh-error {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin: 0.5rem 1.5rem;
-    padding: 0.625rem 0.75rem;
-    border: 1px solid rgba(248, 113, 113, 0.35);
-    border-radius: var(--radius);
-    background: rgba(248, 113, 113, 0.08);
-    color: var(--error);
-    font-size: 0.8125rem;
-  }
-
-  .refresh-error p {
-    margin: 0;
-  }
-
   .content-state {
     display: flex;
     flex: 1;
@@ -907,10 +867,6 @@
     justify-content: center;
     gap: 0.75rem;
     color: var(--text-muted);
-  }
-
-  .content-state.error {
-    color: var(--error);
   }
 
   .empty-state {

@@ -32,6 +32,18 @@
     >
       <span class="toast-indicator" aria-hidden="true"></span>
       <span class="toast-message">{item.message}</span>
+      {#if item.action}
+        <button
+          class="toast-action"
+          type="button"
+          onclick={() => {
+            item.action?.onClick();
+            dismiss(item.id);
+          }}
+        >
+          {item.action.label}
+        </button>
+      {/if}
       <button
         class="toast-dismiss"
         type="button"
@@ -124,6 +136,30 @@
     flex: 1;
     min-width: 0;
     overflow-wrap: break-word;
+  }
+
+  .toast-action {
+    flex-shrink: 0;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    background: rgba(227, 36, 52, 0.14);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .toast-action:hover {
+    border-color: var(--accent-hover);
+    background: rgba(227, 36, 52, 0.24);
+  }
+
+  .toast-action:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--accent);
   }
 
   .toast-dismiss {
