@@ -175,8 +175,8 @@ func ExportCourseGrades(
 		}
 
 		// percentage of points possible when > 0
-		formula := fmt.Sprintf(`=IF(E%d>0,D%d/E%d,"")`, row, row, row)
-		_ = f.SetCellValue(sheetName, fmt.Sprintf("F%d", row), formula)
+		formula := fmt.Sprintf(`IF(E%d>0,D%d/E%d,"")*100`, row, row, row)
+		_ = f.SetCellFormula(sheetName, fmt.Sprintf("F%d", row), formula)
 
 		_ = f.SetCellValue(sheetName, fmt.Sprintf("G%d", row), boolToYesNo(isLate))
 		_ = f.SetCellValue(sheetName, fmt.Sprintf("H%d", row), boolToYesNo(isMissing))
@@ -190,7 +190,7 @@ func ExportCourseGrades(
 		_ = f.SetCellValue(sheetName, fmt.Sprintf("A%d", row), "Total")
 		_ = f.SetCellFormula(sheetName, fmt.Sprintf("D%d", row), fmt.Sprintf("SUM(D%d:D%d)", firstDataRow, lastDataRow))
 		_ = f.SetCellFormula(sheetName, fmt.Sprintf("E%d", row), fmt.Sprintf("SUM(E%d:E%d)", firstDataRow, lastDataRow))
-		_ = f.SetCellFormula(sheetName, fmt.Sprintf("F%d", row), fmt.Sprintf(`=IF(E%d>0,D%d/E%d,"")`, row, row, row))
+		_ = f.SetCellFormula(sheetName, fmt.Sprintf("F%d", row), fmt.Sprintf(`IF(E%d>0,D%d/E%d,"")*100`, row, row, row))
 		_ = f.SetRowStyle(sheetName, row, row, headerStyle)
 	}
 
