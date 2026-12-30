@@ -12,7 +12,7 @@ type AssignmentsService struct{}
 
 // getAssignments fetches the assignments for courseID using the shared cached client.
 func (s *AssignmentsService) getAssignments(courseID int64, forceRefresh bool) ([]*canvas.Assignment, error) {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +39,7 @@ func (s *AssignmentsService) RefreshAssignments(courseID int64) ([]*canvas.Assig
 
 // getAssignmentByID fetches details for a single assignment using the shared cached client.
 func (s *AssignmentsService) getAssignmentByID(courseID, assignmentID int64, forceRefresh bool) (*canvas.Assignment, error) {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return nil, err
 	}

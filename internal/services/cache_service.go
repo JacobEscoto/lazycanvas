@@ -7,7 +7,7 @@ type CacheService struct{}
 
 // Clear removes all cached Canvas responses for the configured instance.
 func (s *CacheService) Clear() error {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return err
 	}
@@ -19,7 +19,7 @@ func (s *CacheService) Clear() error {
 
 // InvalidateCourses deletes the cached course list.
 func (s *CacheService) InvalidateCourses() error {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return err
 	}
@@ -28,7 +28,7 @@ func (s *CacheService) InvalidateCourses() error {
 
 // InvalidateCourse deletes the cached metadata for a single course.
 func (s *CacheService) InvalidateCourse(courseID int64) error {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func (s *CacheService) InvalidateCourse(courseID int64) error {
 
 // InvalidateAssignments deletes the cached assignment list for courseID.
 func (s *CacheService) InvalidateAssignments(courseID int64) error {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return err
 	}
@@ -46,7 +46,7 @@ func (s *CacheService) InvalidateAssignments(courseID int64) error {
 
 // InvalidateAssignment deletes the cached details for a single assignment.
 func (s *CacheService) InvalidateAssignment(courseID, assignmentID int64) error {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func (s *CacheService) InvalidateAssignment(courseID, assignmentID int64) error 
 
 // InvalidateModules deletes the cached modules and file listing for courseID.
 func (s *CacheService) InvalidateModules(courseID int64) error {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return err
 	}
@@ -64,7 +64,7 @@ func (s *CacheService) InvalidateModules(courseID int64) error {
 
 // InvalidateInbox deletes both the cached unified inbox and upcoming events.
 func (s *CacheService) InvalidateInbox() error {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return err
 	}

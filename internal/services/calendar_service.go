@@ -12,7 +12,7 @@ type CalendarService struct{}
 
 // getEvents fetches upcoming calendar events using the shared cached client.
 func (s *CalendarService) getEvents(days int, forceRefresh bool) ([]*canvas.CalendarEvent, error) {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return nil, err
 	}

@@ -7,7 +7,10 @@ import (
 )
 
 // ConfigService manages local LazyCanvas configuration for the desktop UI.
-type ConfigService struct{}
+type ConfigService struct {
+	// OnMinimizeToTrayChange is invoked whenever the user toggles close-to-tray.
+	OnMinimizeToTrayChange func(enabled bool)
+}
 
 // HasConfig reports whether a local configuration file already exists.
 func (s *ConfigService) HasConfig() (bool, error) {
@@ -37,4 +40,26 @@ func (s *ConfigService) Save(instituteURL, token string) error {
 		return fmt.Errorf("failed to save configuration: %w", err)
 	}
 	return nil
+}
+
+// SetMinimizeToTray persists whether closing the window hides it to the system tray.
+func (s *ConfigService) SetMinimizeToTray(enabled bool) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	cfg.MinimizeToTray = enabled
+	if s.OnMinimizeToTrayChange != nil {
+		s.OnMinimizeToTrayChange(enabled)
+	}
+	return cfg.Save()
+}
+
+// GetMinimizeToTray returns whether closing the window hides it to the system tray.
+func (s *ConfigService) GetMinimizeToTray() bool {
+	cfg, err := config.Load()
+	if err != nil {
+		return false
+	}
+	return cfg.MinimizeToTray
 }

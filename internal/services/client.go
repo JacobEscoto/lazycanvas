@@ -41,9 +41,9 @@ func sharedCacheStore(instituteURL string) *cache.Store {
 	return store
 }
 
-// loadCanvasClient validates the local configuration, builds a Canvas API
+// LoadCanvasClient validates the local configuration, builds a Canvas API
 // client, and wraps it with the shared JSON cache Store.
-func loadCanvasClient() (*canvas.CachedClient, error) {
+func LoadCanvasClient() (*canvas.CachedClient, error) {
 	exists, err := config.HasConfig()
 	if err != nil {
 		return nil, fmt.Errorf("failed to check configuration: %w", err)

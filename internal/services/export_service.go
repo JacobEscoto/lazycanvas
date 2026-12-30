@@ -36,7 +36,7 @@ func (s *ExportService) RefreshAndExportCourseGrades(courseID int64, outputPath 
 
 // exportCourseGrades runs the export with the requested cache-refresh behavior.
 func (s *ExportService) exportCourseGrades(courseID int64, outputPath string, forceRefresh bool) (*export.GradeExportResult, error) {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return nil, err
 	}
