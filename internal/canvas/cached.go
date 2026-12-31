@@ -3,14 +3,16 @@ package canvas
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/JacobEscoto/lazycanvas/internal/cache"
 )
 
 const (
-	cacheKeyCourses  = "courses"
-	cacheKeyInbox    = "inbox"
-	cacheKeyUpcoming = "upcoming"
+	cacheKeyCourses     = "courses"
+	cacheKeyInbox       = "inbox"
+	cacheKeyUpcoming    = "upcoming"
+	cacheKeyNextActions = "next_actions"
 )
 
 // courseCacheKey returns the cache key for a single course's metadata.
@@ -117,6 +119,34 @@ func (c *CachedClient) GetUpcomingEvents(ctx context.Context, forceRefresh bool)
 	})
 }
 
+// GetNextActions returns prioritized action items using the local cache unless
+// it has expired or forceRefresh is true. When days > 0, only items due up to
+// now + days (plus overdue/missing items) are included.
+func (c *CachedClient) GetNextActions(ctx context.Context, days int, forceRefresh bool) ([]*ActionItem, error) {
+	items, err := cache.Fetch(c.store, cacheKeyNextActions, cache.InboxTTL, forceRefresh, func() ([]*ActionItem, error) {
+		return c.client.GetNextActions(ctx, 0)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if days <= 0 {
+		return items, nil
+	}
+
+	cutoff := time.Now().AddDate(0, 0, days)
+	filtered := make([]*ActionItem, 0, len(items))
+	for _, item := range items {
+		if item == nil {
+			continue
+		}
+		if item.DueAt == nil || !item.DueAt.After(cutoff) {
+			filtered = append(filtered, item)
+		}
+	}
+
+	return filtered, nil
+}
+
 // InvalidateCourses removes the cached course list.
 func (c *CachedClient) InvalidateCourses() error {
 	return c.store.Delete(cacheKeyCourses)
@@ -150,6 +180,11 @@ func (c *CachedClient) InvalidateInbox() error {
 		return err
 	}
 	return c.store.Delete(cacheKeyUpcoming)
+}
+
+// InvalidateNextActions removes the cached next actions queue.
+func (c *CachedClient) InvalidateNextActions() error {
+	return c.store.Delete(cacheKeyNextActions)
 }
 
 // ClearCache deletes all cached entries stored for the current Canvas instance.
