@@ -5,22 +5,30 @@
     NotebookLinear,
     PanelLeftCloseLinear,
     SettingsLinear,
+    InfoCircleLinear,
+    // PaletteLinear,
   } from "@icons-d2/svelte";
   import AppIcon from "./AppIcon.svelte";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
+
+  export type SettingsSection = "general" | "appearance" | "about";
 
   let {
     active = "courses",
+    settingsSection = "general",
     collapsed = false,
     onToggle,
     onNavigate,
     needsConfig = false,
   }: {
     active?: "inbox" | "calendar" | "courses" | "settings";
+    settingsSection?: SettingsSection;
     collapsed?: boolean;
     onToggle?: () => void;
     onNavigate?: (
       section: "inbox" | "calendar" | "courses" | "settings",
+      sub?: SettingsSection,
     ) => void;
     needsConfig?: boolean;
   } = $props();
@@ -28,6 +36,10 @@
   function navigate(section: "inbox" | "calendar" | "courses" | "settings") {
     if (section === active) return;
     onNavigate?.(section);
+  }
+
+  function openSettings(sub: SettingsSection) {
+    onNavigate?.("settings", sub);
   }
 
   const sections: {
@@ -103,52 +115,66 @@
   </ul>
 
   <div class="sidebar-footer">
-    <Tooltip.Root disabled={!collapsed}>
-      <Tooltip.Trigger>
-        {#snippet child({ props })}
-          <button
-            {...props}
-            class="nav-link settings-link {active === 'settings'
-              ? 'active'
-              : ''}"
-            type="button"
-            onclick={() => navigate("settings")}
-            aria-label="Settings"
-            aria-pressed={active === "settings"}
-          >
-            <span class="nav-icon">
-              <SettingsLinear size={18} />
-            </span>
-            {#if !collapsed}
-              <span class="nav-label">Settings</span>
-            {/if}
-            {#if needsConfig}
-              <span class="needs-config-dot" aria-hidden="true"></span>
-            {/if}
-          </button>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger>
+        {#snippet child({ props: menuProps })}
+          <Tooltip.Root disabled={!collapsed}>
+            <Tooltip.Trigger>
+              {#snippet child({ props: tooltipProps })}
+                <button
+                  {...tooltipProps}
+                  {...menuProps}
+                  class="nav-link settings-link {active === 'settings'
+                    ? 'active'
+                    : ''}"
+                  type="button"
+                  aria-label="Settings"
+                  aria-pressed={active === "settings"}
+                >
+                  <span class="nav-icon">
+                    <SettingsLinear size={18} />
+                  </span>
+                  {#if !collapsed}
+                    <span class="nav-label">Settings</span>
+                  {/if}
+                  {#if needsConfig}
+                    <span class="needs-config-dot" aria-hidden="true"></span>
+                  {/if}
+                </button>
+              {/snippet}
+            </Tooltip.Trigger>
+            <Tooltip.Content side="right">
+              {needsConfig ? "Settings · Canvas setup required" : "Settings"}
+            </Tooltip.Content>
+          </Tooltip.Root>
         {/snippet}
-      </Tooltip.Trigger>
-      <Tooltip.Content side="right">
-        {needsConfig ? "Settings · Canvas setup required" : "Settings"}
-      </Tooltip.Content>
-    </Tooltip.Root>
+      </DropdownMenu.Trigger>
+
+      <DropdownMenu.Content
+        side={collapsed ? "right" : "top"}
+        align={collapsed ? "end" : "start"}
+        sideOffset={8}
+        class="w-48"
+      >
+        <DropdownMenu.Item onclick={() => openSettings("general")}>
+          <SettingsLinear size={16} />
+          <span>General</span>
+        </DropdownMenu.Item>
+        <!-- <DropdownMenu.Item onclick={() => openSettings("appearance")}>
+          <PaletteLinear size={16} />
+          <span>Appearance</span>
+        </DropdownMenu.Item> -->
+        <DropdownMenu.Separator />
+        <DropdownMenu.Item onclick={() => openSettings("about")}>
+          <InfoCircleLinear size={16} />
+          <span>About</span>
+        </DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
   </div>
 </nav>
 
 <style>
-  :root {
-    --panel: #0a0a0a;
-    --border: #262626;
-    --input: #050505;
-    --text: #e8ecf3;
-    --text-muted: #a1a1aa;
-    --accent: #e32434;
-    --accent-hover: #f54222;
-    --error: #f47272;
-    --success: #4ade80;
-    --radius: 6px;
-  }
-
   .sidebar {
     display: flex;
     flex-direction: column;
@@ -158,17 +184,6 @@
     border-right: 1px solid var(--border);
     flex-shrink: 0;
     color: var(--text);
-    font-family:
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      "Helvetica Neue",
-      Arial,
-      sans-serif,
-      "Apple Color Emoji",
-      "Segoo UI Emoji";
     transition: width 0.3s ease;
     overflow-x: hidden;
   }
@@ -267,7 +282,7 @@
     gap: 0.125rem;
     list-style: none;
     margin: 0;
-    padding: 0.75rem 0;
+    padding: 0.75rem 1rem;
     flex: 1;
     overflow-y: auto;
   }
@@ -345,6 +360,7 @@
     width: auto;
   }
 
+  .sidebar.collapsed .nav,
   .sidebar.collapsed .sidebar-footer {
     padding-inline: 0.5rem;
   }

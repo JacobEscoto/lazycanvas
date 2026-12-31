@@ -304,9 +304,16 @@
     <div class="header-left">
       <div class="panel-title">
         <h1 class="panel-title-text">Inbox</h1>
-        <p class="panel-subtitle">Recent updates from your courses.</p>
       </div>
     </div>
+    <RefreshButton
+      onRefresh={handleRefresh}
+      inline
+      disabled={loading || refreshing}
+    />
+  </header>
+
+  <div class="filters-bar">
     <div class="filters" role="group" aria-label="Filter inbox items">
       <button
         class={["filter-btn", { active: filter === "all" }]}
@@ -336,21 +343,16 @@
       >
         Announcements
       </button>
-      <RefreshButton
-        onRefresh={handleRefresh}
-        inline
-        disabled={loading || refreshing}
-      />
     </div>
-  </header>
+  </div>
 
   {#if loading && inboxItems === null}
     <div class="list" aria-busy="true" role="status" aria-label="Loading inbox">
       {#each [0, 1, 2, 3] as idx (idx)}
         <div class="card-skeleton" aria-hidden="true">
           <div class="skeleton-row">
-            <Skeleton class="h-[18px] w-[84px] rounded-full" />
-            <Skeleton class="h-2.5 w-[110px]" />
+            <Skeleton class="h-4.5 w-21 rounded-full" />
+            <Skeleton class="h-2.5 w-27.5" />
           </div>
           <Skeleton class="h-3 w-full" />
           <Skeleton class="h-3 w-[72%]" />
@@ -508,17 +510,6 @@
     height: 100%;
     position: relative;
     color: var(--text);
-    font-family:
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      "Helvetica Neue",
-      Arial,
-      sans-serif,
-      "Apple Color Emoji",
-      "Segoe UI Emoji";
   }
 
   .panel-header {
@@ -540,6 +531,15 @@
     min-width: 0;
   }
 
+  .filters-bar {
+    display: flex;
+    align-items: center;
+    padding: 0.625rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+
   .panel-title {
     min-width: 0;
   }
@@ -552,14 +552,9 @@
     color: var(--text);
   }
 
-  .panel-subtitle {
-    margin: 0.125rem 0 0;
-    font-size: 0.8125rem;
-    color: var(--text-muted);
-  }
-
   .filters {
     display: flex;
+    align-items: center;
     gap: 0.375rem;
     flex-wrap: wrap;
   }

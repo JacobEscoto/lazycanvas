@@ -535,7 +535,6 @@
     <div class="header-left">
       <div class="panel-title">
         <h1 class="panel-title-text">Calendar</h1>
-        <p class="panel-subtitle">Upcoming deadlines and events.</p>
       </div>
     </div>
     <div class="controls">
@@ -573,8 +572,8 @@
       aria-label="Loading calendar"
     >
       <div class="skeleton-toolbar" aria-hidden="true">
-        <Skeleton class="h-[22px] w-[180px]" />
-        <Skeleton class="h-[30px] w-[140px]" />
+        <Skeleton class="h-5.5 w-45" />
+        <Skeleton class="h-7.5 w-35" />
       </div>
       <div class="skeleton-calendar" aria-hidden="true">
         {#each Array.from({ length: 35 }, (_, i) => i) as idx (idx)}
@@ -961,17 +960,6 @@
     height: 100%;
     position: relative;
     color: var(--text);
-    font-family:
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      "Helvetica Neue",
-      Arial,
-      sans-serif,
-      "Apple Color Emoji",
-      "Segoe UI Emoji";
   }
 
   .panel-header {

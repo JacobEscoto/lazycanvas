@@ -25,7 +25,7 @@ func (s *ModulesService) getModules(courseID int64, forceRefresh bool) ([]*canva
 		return nil, errors.New("course ID must be greater than zero")
 	}
 
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (s *ModulesService) DownloadFiles(files []*canvas.ModuleFile,
 		return nil, errors.New("target directory is required")
 	}
 
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return nil, err
 	}

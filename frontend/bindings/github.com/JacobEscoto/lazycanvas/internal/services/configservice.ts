@@ -15,6 +15,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as config$0 from "../config/models.js";
 
 /**
+ * GetMinimizeToTray returns whether closing the window hides it to the system tray.
+ */
+export function GetMinimizeToTray(): $CancellablePromise<boolean> {
+    return $Call.ByID(2151921920);
+}
+
+/**
  * HasConfig reports whether a local configuration file already exists.
  */
 export function HasConfig(): $CancellablePromise<boolean> {
@@ -33,4 +40,11 @@ export function Load(): $CancellablePromise<config$0.Config | null> {
  */
 export function Save(instituteURL: string, token: string): $CancellablePromise<void> {
     return $Call.ByID(1226325426, instituteURL, token);
+}
+
+/**
+ * SetMinimizeToTray persists whether closing the window hides it to the system tray.
+ */
+export function SetMinimizeToTray(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(34432500, enabled);
 }

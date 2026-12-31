@@ -18,8 +18,9 @@ import (
 // which contains a URL for the institution using the Canvas LMS service,
 // along with an access token for Canvas.
 type Config struct {
-	InstituteURL string `json:"base_url"`
-	Token        string `json:"token,omitempty"`
+	InstituteURL   string `json:"base_url"`
+	Token          string `json:"token,omitempty"`
+	MinimizeToTray bool   `json:"minimize_to_tray"`
 }
 
 const (

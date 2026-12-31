@@ -12,7 +12,7 @@ type CoursesService struct{}
 
 // getCourses fetches the active courses using the shared cached client.
 func (s *CoursesService) getCourses(forceRefresh bool) ([]*canvas.Course, error) {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +39,7 @@ func (s *CoursesService) RefreshCourses() ([]*canvas.Course, error) {
 
 // getCourseByID fetches metadata for a single course using the shared cached client.
 func (s *CoursesService) getCourseByID(id int64, forceRefresh bool) (*canvas.Course, error) {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return nil, err
 	}

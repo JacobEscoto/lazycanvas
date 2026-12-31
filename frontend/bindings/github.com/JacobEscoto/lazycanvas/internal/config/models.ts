@@ -9,4 +9,5 @@
 export interface Config {
     "base_url": string;
     "token"?: string;
+    "minimize_to_tray": boolean;
 }

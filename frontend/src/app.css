@@ -99,7 +99,6 @@
     overflow-x: hidden;
     -webkit-user-select: none;
     user-select: none;
-    --wails-draggable: drag;
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
@@ -108,15 +107,6 @@
   #app,
   #root {
     display: contents;
-  }
-
-  button,
-  input,
-  textarea,
-  select,
-  a,
-  .btn {
-    --wails-draggable: no-drag;
   }
 
   input,

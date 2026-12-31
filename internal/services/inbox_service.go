@@ -13,7 +13,7 @@ type InboxService struct{}
 // getInbox fetches combined activity stream notifications and upcoming events
 // using the shared cached client.
 func (s *InboxService) getInbox(forceRefresh bool) ([]*canvas.InboxItem, error) {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func (s *InboxService) RefreshInbox() ([]*canvas.InboxItem, error) {
 // getUpcomingEvents fetches upcoming events and assignments due soon using the
 // shared cached client.
 func (s *InboxService) getUpcomingEvents(forceRefresh bool) ([]*canvas.InboxItem, error) {
-	client, err := loadCanvasClient()
+	client, err := LoadCanvasClient()
 	if err != nil {
 		return nil, err
 	}
