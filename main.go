@@ -86,7 +86,6 @@ func main() {
 		MinHeight:        540,
 		BackgroundColour: application.NewRGB(10, 10, 10),
 		URL:              "/",
-		Frameless:        true,
 	})
 
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {

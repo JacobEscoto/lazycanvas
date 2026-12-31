@@ -9,14 +9,14 @@
   import type { Course } from "../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import { openExternalURL } from "./lib/url";
   import { toast } from "./lib/toast.svelte.ts";
-  import SetupEmptyState from "./lib/SetupEmptyState.svelte";
-  import SettingsPanel from "./lib/SettingsPanel.svelte";
-  import CoursesList from "./lib/CoursesList.svelte";
-  import AssignmentsPanel from "./lib/AssignmentsPanel.svelte";
-  import CourseFilesPanel from "./lib/CourseFilesPanel.svelte";
-  import InboxPanel from "./lib/InboxPanel.svelte";
-  import CalendarPanel from "./lib/CalendarPanel.svelte";
-  import Sidebar from "./lib/Sidebar.svelte";
+  import SetupEmptyState from "@/lib/SetupEmptyState.svelte";
+  import SettingsPanel from "@/lib/SettingsPanel.svelte";
+  import CoursesList from "@/lib/CoursesList.svelte";
+  import AssignmentsPanel from "@/lib/AssignmentsPanel.svelte";
+  import CourseFilesPanel from "@/lib/CourseFilesPanel.svelte";
+  import InboxPanel from "@/lib/InboxPanel.svelte";
+  import CalendarPanel from "@/lib/CalendarPanel.svelte";
+  import Sidebar, { type SettingsSection } from "@/lib/Sidebar.svelte";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
@@ -31,6 +31,8 @@
   let selectedCourse = $state<Course | null>(null);
   let courseSection = $state<CourseSection>("assignments");
   let navSection: NavSection = $state("courses");
+
+  let settingsSection = $state<SettingsSection>("general");
 
   function loadSidebarCollapsed(): boolean {
     try {
@@ -129,131 +131,134 @@
     navSection = "courses";
   }
 
-  function openSection(section: NavSection) {
+  function openSection(section: NavSection, sub?: SettingsSection) {
     refreshAction = null;
     navSection = section;
+    if (sub) settingsSection = sub;
     selectedCourse = null;
     courseSection = "assignments";
   }
 </script>
 
 <Tooltip.Provider>
-<main class="app">
-  <Sidebar
-    active={navSection}
-    {collapsed}
-    needsConfig={!loading && !errorMsg && !hasConfig}
-    onToggle={toggleSidebar}
-    onNavigate={openSection}
-  />
-  <div class="app-body">
-    <div class="app-content">
-      {#if loading}
-        <div class="loader">
-          <p class="status">Checking local configuration…</p>
-        </div>
-      {:else if navSection === "settings"}
-        <SettingsPanel
-          {hasConfig}
-          onSaved={() => {
-            hasConfig = true;
-            errorMsg = "";
-          }}
-        />
-      {:else if errorMsg}
-        <div class="error-state">
-          <p class="error">{errorMsg}</p>
-          <button class="btn" onclick={reload}>Try again</button>
-        </div>
-      {:else if !hasConfig}
-        <SetupEmptyState
-          section={navSection}
-          onConfigure={() => openSection("settings")}
-        />
-      {:else if navSection === "inbox"}
-        <InboxPanel />
-      {:else if navSection === "calendar"}
-        <CalendarPanel />
-      {:else if selectedCourse}
-        <section class="course-detail">
-          <header class="course-header">
-            <div class="course-header-left">
-              <button
-                class="back-btn"
-                type="button"
-                onclick={openCourses}
-                aria-label="Back to courses"
-              >
-                <ArrowLeftLinear size={14} />
-                <span>Back</span>
-              </button>
-              <div class="course-heading">
-                <h1 class="course-name">{selectedCourse.name}</h1>
-                {#if selectedCourse.course_code}
-                  <p class="course-code">{selectedCourse.course_code}</p>
-                {/if}
+  <main class="app">
+    <Sidebar
+      active={navSection}
+      {settingsSection}
+      {collapsed}
+      needsConfig={!loading && !errorMsg && !hasConfig}
+      onToggle={toggleSidebar}
+      onNavigate={openSection}
+    />
+    <div class="app-body">
+      <div class="app-content">
+        {#if loading}
+          <div class="loader">
+            <p class="status">Checking local configuration…</p>
+          </div>
+        {:else if navSection === "settings"}
+          <SettingsPanel
+            section={settingsSection}
+            {hasConfig}
+            onSaved={() => {
+              hasConfig = true;
+              errorMsg = "";
+            }}
+          />
+        {:else if errorMsg}
+          <div class="error-state">
+            <p class="error">{errorMsg}</p>
+            <button class="btn" onclick={reload}>Try again</button>
+          </div>
+        {:else if !hasConfig}
+          <SetupEmptyState
+            section={navSection}
+            onConfigure={() => openSection("settings")}
+          />
+        {:else if navSection === "inbox"}
+          <InboxPanel />
+        {:else if navSection === "calendar"}
+          <CalendarPanel />
+        {:else if selectedCourse}
+          <section class="course-detail">
+            <header class="course-header">
+              <div class="course-header-left">
+                <button
+                  class="back-btn"
+                  type="button"
+                  onclick={openCourses}
+                  aria-label="Back to courses"
+                >
+                  <ArrowLeftLinear size={14} />
+                  <span>Back</span>
+                </button>
+                <div class="course-heading">
+                  <h1 class="course-name">{selectedCourse.name}</h1>
+                  {#if selectedCourse.course_code}
+                    <p class="course-code">{selectedCourse.course_code}</p>
+                  {/if}
+                </div>
               </div>
-            </div>
-            <RefreshButton
-              onRefresh={refreshCurrentView}
-              inline
-              disabled={!refreshAction || refreshAction.disabled}
-            />
-          </header>
+              <RefreshButton
+                onRefresh={refreshCurrentView}
+                inline
+                disabled={!refreshAction || refreshAction.disabled}
+              />
+            </header>
 
-          <header
-            class="course-tabs"
-            role="tablist"
-            aria-label="Course sections"
-          >
-            <button
-              class={[
-                "course-tab",
-                { active: courseSection === "assignments" },
-              ]}
-              role="tab"
-              aria-selected={courseSection === "assignments"}
-              onclick={() => (courseSection = "assignments")}
+            <header
+              class="course-tabs"
+              role="tablist"
+              aria-label="Course sections"
             >
-              Assignments
-            </button>
-            <button
-              class={["course-tab", { active: courseSection === "files" }]}
-              role="tab"
-              aria-selected={courseSection === "files"}
-              onclick={() => (courseSection = "files")}
-            >
-              Files
-            </button>
-          </header>
+              <button
+                class={[
+                  "course-tab",
+                  { active: courseSection === "assignments" },
+                ]}
+                role="tab"
+                aria-selected={courseSection === "assignments"}
+                onclick={() => (courseSection = "assignments")}
+              >
+                Assignments
+              </button>
+              <button
+                class={["course-tab", { active: courseSection === "files" }]}
+                role="tab"
+                aria-selected={courseSection === "files"}
+                onclick={() => (courseSection = "files")}
+              >
+                Files
+              </button>
+            </header>
 
-          {#if courseSection === "assignments"}
-            <AssignmentsPanel
-              course={selectedCourse}
-              onRefreshReady={registerRefreshAction}
-            />
-          {:else}
-            <CourseFilesPanel
-              course={selectedCourse}
-              onRefreshReady={registerRefreshAction}
-            />
-          {/if}
-        </section>
-      {:else}
-        <CoursesList
-          onSelectCourse={(course) => {
-            refreshAction = null;
-            selectedCourse = course;
-            courseSection = "assignments";
-            navSection = "courses";
-          }}
-        />
-      {/if}
+            {#if courseSection === "assignments"}
+              <AssignmentsPanel
+                course={selectedCourse}
+                onRefreshReady={registerRefreshAction}
+              />
+            {:else}
+              <CourseFilesPanel
+                course={selectedCourse}
+                onRefreshReady={registerRefreshAction}
+              />
+            {/if}
+          </section>
+        {:else}
+          <CoursesList
+            onSelectCourse={(course) => {
+              refreshAction = null;
+              selectedCourse = course;
+              courseSection = "assignments";
+              navSection = "courses";
+            }}
+          />
+        {/if}
+      </div>
     </div>
-  </div>
-</main>
+  </main>
 
-<Toaster position="top-center" closeButton />
+  <Toaster position="top-center" closeButton />
 </Tooltip.Provider>
 
 <style>

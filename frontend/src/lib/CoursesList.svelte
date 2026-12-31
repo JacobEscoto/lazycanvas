@@ -99,7 +99,6 @@
   <header class="list-header">
     <div class="list-title-wrapper">
       <h2 class="list-title">Courses</h2>
-      <p class="list-subtitle">Choose a course to view its assignments.</p>
     </div>
     <RefreshButton
       onRefresh={handleRefresh}
@@ -169,17 +168,6 @@
     height: 100%;
     position: relative;
     color: var(--text);
-    font-family:
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      "Helvetica Neue",
-      Arial,
-      sans-serif,
-      "Apple Color Emoji",
-      "Segoe UI Emoji";
   }
 
   .list-header {
@@ -205,12 +193,6 @@
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--text);
-  }
-
-  .list-subtitle {
-    margin: 0.125rem 0 0;
-    font-size: 0.8125rem;
-    color: var(--text-muted);
   }
 
   .state-message {
