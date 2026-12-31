@@ -15,11 +15,27 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as canvas$0 from "../canvas/models.js";
 
 /**
+ * GetNextActions returns prioritized academic action items using fresh cached
+ * data when available. Pass days <= 0 to include all items.
+ */
+export function GetNextActions(days: number): $CancellablePromise<(canvas$0.ActionItem | null)[] | null> {
+    return $Call.ByID(53477215, days);
+}
+
+/**
  * GetUpcomingEvents returns upcoming calendar events using fresh cached data
  * when available. Pass days <= 0 to return all upcoming items.
  */
 export function GetUpcomingEvents(days: number): $CancellablePromise<(canvas$0.CalendarEvent | null)[] | null> {
     return $Call.ByID(1492941226, days);
+}
+
+/**
+ * RefreshNextActions bypasses the local cache and fetches fresh next actions
+ * from Canvas.
+ */
+export function RefreshNextActions(days: number): $CancellablePromise<(canvas$0.ActionItem | null)[] | null> {
+    return $Call.ByID(3480109458, days);
 }
 
 /**

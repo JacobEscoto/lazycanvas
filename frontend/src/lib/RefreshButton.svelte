@@ -1,5 +1,6 @@
 <script lang="ts">
   import { RefreshLinear } from "@icons-d2/svelte";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
   let {
     onRefresh,
@@ -16,16 +17,23 @@
   }
 </script>
 
-<button
-  class={inline ? "refresh-fab inline" : "refresh-fab"}
-  onclick={refresh}
-  {disabled}
-  aria-label="Refresh"
-  title="Refresh"
-  type="button"
->
-  <RefreshLinear aria-hidden="true" size={15} />
-</button>
+<Tooltip.Root>
+  <Tooltip.Trigger>
+    {#snippet child({ props: tooltipProps })}
+      <button
+        {...tooltipProps}
+        class={inline ? "refresh-fab inline" : "refresh-fab"}
+        onclick={refresh}
+        {disabled}
+        aria-label="Refresh"
+        type="button"
+      >
+        <RefreshLinear aria-hidden="true" size={15} />
+      </button>
+    {/snippet}
+  </Tooltip.Trigger>
+  <Tooltip.Content>Refresh</Tooltip.Content>
+</Tooltip.Root>
 
 <style>
   .refresh-fab {

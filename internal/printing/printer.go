@@ -120,6 +120,53 @@ func InboxTable(writer io.Writer, items []*canvas.InboxItem) error {
 	return table.Render()
 }
 
+// NextActionsTable prints prioritized action items ordered by score descending.
+func NextActionsTable(writer io.Writer, items []*canvas.ActionItem) error {
+	if len(items) == 0 {
+		_, err := fmt.Fprintln(writer, "No pending actions.")
+		return err
+	}
+
+	tw := tabwriter.NewWriter(writer, 0, 0, 2, ' ', 0)
+	if _, err := fmt.Fprintln(tw, "SCORE\tSTATUS\tDUE\tCOURSE\tTITLE"); err != nil {
+		return err
+	}
+	for _, item := range items {
+		if item == nil {
+			continue
+		}
+
+		due := "No due date"
+		if item.DueAt != nil && !item.DueAt.IsZero() {
+			due = formatTime(item.DueAt)
+		}
+
+		course := item.CourseName
+		if course == "" && item.CourseID > 0 {
+			course = fmt.Sprintf("%d", item.CourseID)
+		}
+		if len(course) > 22 {
+			course = course[:19] + "..."
+		}
+
+		title := item.Title
+		if len(title) > 50 {
+			title = title[:47] + "..."
+		}
+
+		if _, err := fmt.Fprintf(tw, "%.1f\t%s\t%s\t%s\t%s\n",
+			item.Score,
+			strings.ToUpper(item.Status),
+			due,
+			course,
+			title,
+		); err != nil {
+			return err
+		}
+	}
+	return tw.Flush()
+}
+
 // JSON writes any value as formatted JSON to writer.
 func JSON(writer io.Writer, data any) error {
 	enc := json.NewEncoder(writer)

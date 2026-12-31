@@ -1,25 +1,31 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import {
+    AltArrowDownLinear,
     ArrowLeftLinear,
     ArrowRightLinear,
     CalendarLinear,
     ClockCircleLinear,
+    Columns2Linear,
     Dialog2Linear,
     DocumentLinear,
-    SleepingSquareLinear,
     SquareTopDownLinear,
   } from "@icons-d2/svelte";
   import RefreshButton from "./RefreshButton.svelte";
+  import NextActionsPanel from "./NextActionsPanel.svelte";
   import { openExternalURL } from "./url";
   import { formatError } from "./errors";
   import { toast } from "./toast.svelte.ts";
   import { CalendarService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
-  import type { CalendarEvent } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
+  import type {
+    ActionItem,
+    CalendarEvent,
+  } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
-  type ViewMode = "month" | "agenda";
-  type AgendaRange = "all" | "7" | "30";
+  type ViewMode = "day" | "week" | "month";
 
   type IconComponent = typeof CalendarLinear;
 
@@ -44,27 +50,30 @@
     date: Date;
     dayKey: string;
     dayNumber: number;
+    weekdayLabel: string;
     inCurrentMonth: boolean;
     isToday: boolean;
     events: EnrichedEvent[];
   }
 
-  interface AgendaGroup {
-    key: string;
-    label: string;
-    sublabel: string;
-    isToday: boolean;
-    events: EnrichedEvent[];
-  }
-
   const MAX_CELL_EVENTS = 3;
+  const viewOptions: { value: ViewMode; label: string }[] = [
+    { value: "day", label: "Day" },
+    { value: "week", label: "Week" },
+    { value: "month", label: "Month" },
+  ];
 
   let events = $state<CalendarEvent[] | null>(null);
+  let nextActions = $state<ActionItem[] | null>(null);
+  let loadingNextActions = $state(true);
+  let nextActionsFailed = $state(false);
   let loading = $state(true);
   let refreshing = $state(false);
   let loadFailed = $state(false);
   let viewMode = $state<ViewMode>("month");
-  let agendaRange = $state<AgendaRange>("all");
+  let sidebarOpen = $state(true);
+  let nextActionsSeq = 0;
+  let previousView = $state<ViewMode | null>(null);
 
   const initialToday = startOfDay(new Date());
   let currentMonth = $state(
@@ -125,45 +134,6 @@
     if (diffDays < -1) return `${Math.abs(diffDays)}d ago`;
     if (diffDays <= 14) return `In ${diffDays}d`;
     return "";
-  }
-
-  function formatGroupHeading(
-    dayKey: string,
-    today: Date,
-  ): { label: string; sublabel: string; isToday: boolean } {
-    if (dayKey === "unscheduled") {
-      return { label: "Unscheduled", sublabel: "No due date", isToday: false };
-    }
-    const date = parseDayKey(dayKey);
-    const diffDays = Math.round(
-      (date.getTime() - today.getTime()) / 86_400_000,
-    );
-    const full = date.toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
-    if (diffDays === 0) {
-      return { label: "Today", sublabel: full, isToday: true };
-    }
-    if (diffDays === 1) {
-      return { label: "Tomorrow", sublabel: full, isToday: false };
-    }
-    if (diffDays === -1) {
-      return { label: "Yesterday", sublabel: full, isToday: false };
-    }
-    return {
-      label: date.toLocaleDateString(undefined, {
-        weekday: "long",
-      }),
-      sublabel: date.toLocaleDateString(undefined, {
-        month: "long",
-        day: "numeric",
-        year:
-          date.getFullYear() !== today.getFullYear() ? "numeric" : undefined,
-      }),
-      isToday: false,
-    };
   }
 
   function plainText(html: string | undefined): string {
@@ -260,6 +230,14 @@
     return `${event.type.trim().toLowerCase()}-${event.id}-${event.due_at || event.timestamp || ""}`;
   }
 
+  function sortChronological(items: EnrichedEvent[]): EnrichedEvent[] {
+    return [...items].sort((a, b) => {
+      const ta = a.date?.getTime() ?? Number.POSITIVE_INFINITY;
+      const tb = b.date?.getTime() ?? Number.POSITIVE_INFINITY;
+      return ta - tb;
+    });
+  }
+
   async function load() {
     loading = true;
     loadFailed = false;
@@ -274,21 +252,70 @@
     }
   }
 
+  async function loadNextActions() {
+    const seq = ++nextActionsSeq;
+    loadingNextActions = true;
+    nextActionsFailed = false;
+    try {
+      const data = await CalendarService.GetNextActions(0);
+      if (seq !== nextActionsSeq) return;
+      nextActions = (data ?? []).filter((e): e is ActionItem => e !== null);
+    } catch (err) {
+      if (seq !== nextActionsSeq) return;
+      nextActionsFailed = true;
+      toast.error(formatError(err, "Failed to load next actions"));
+    } finally {
+      if (seq === nextActionsSeq) {
+        loadingNextActions = false;
+      }
+    }
+  }
+
   async function handleRefresh() {
     refreshing = true;
-    try {
-      const data = await CalendarService.RefreshUpcomingEvents(0);
-      events = (data ?? []).filter((e): e is CalendarEvent => e !== null);
+    const seq = ++nextActionsSeq;
+    const [eventsResult, nextActionsResult] = await Promise.allSettled([
+      CalendarService.RefreshUpcomingEvents(0),
+      CalendarService.RefreshNextActions(0),
+    ]);
+    let ok = true;
+    if (eventsResult.status === "fulfilled") {
+      events = (eventsResult.value ?? []).filter(
+        (e): e is CalendarEvent => e !== null,
+      );
       loadFailed = false;
-    } catch (err) {
-      toast.error(formatError(err, "Failed to refresh calendar events"));
-    } finally {
-      refreshing = false;
+    } else {
+      ok = false;
+      toast.error(
+        formatError(eventsResult.reason, "Failed to refresh calendar events"),
+      );
+    }
+    if (nextActionsResult.status === "fulfilled") {
+      if (seq === nextActionsSeq) {
+        nextActions = (nextActionsResult.value ?? []).filter(
+          (e): e is ActionItem => e !== null,
+        );
+        nextActionsFailed = false;
+      }
+    } else {
+      ok = false;
+      if (seq === nextActionsSeq) {
+        nextActionsFailed = true;
+      }
+      toast.error(
+        formatError(nextActionsResult.reason, "Failed to refresh next actions"),
+      );
+    }
+    loadingNextActions = false;
+    refreshing = false;
+    if (ok) {
+      toast.success("Calendar refreshed");
     }
   }
 
   onMount(() => {
     load();
+    loadNextActions();
   });
 
   // Fallback light-dismiss for engines without HTMLDialogElement closedby support.
@@ -343,32 +370,75 @@
     activeEvent = null;
   }
 
-  function prevMonth() {
-    currentMonth = new Date(
-      currentMonth.getFullYear(),
-      currentMonth.getMonth() - 1,
-      1,
-    );
+  function syncMonthTo(date: Date) {
+    currentMonth = new Date(date.getFullYear(), date.getMonth(), 1);
   }
 
-  function nextMonth() {
-    currentMonth = new Date(
-      currentMonth.getFullYear(),
-      currentMonth.getMonth() + 1,
-      1,
-    );
+  function prevPeriod() {
+    if (viewMode === "month") {
+      currentMonth = new Date(
+        currentMonth.getFullYear(),
+        currentMonth.getMonth() - 1,
+        1,
+      );
+    } else {
+      shiftSelected(viewMode === "week" ? -7 : -1);
+    }
+  }
+
+  function nextPeriod() {
+    if (viewMode === "month") {
+      currentMonth = new Date(
+        currentMonth.getFullYear(),
+        currentMonth.getMonth() + 1,
+        1,
+      );
+    } else {
+      shiftSelected(viewMode === "week" ? 7 : 1);
+    }
+  }
+
+  function shiftSelected(days: number) {
+    const date = parseDayKey(selectedDayKey);
+    date.setDate(date.getDate() + days);
+    selectedDayKey = toDayKey(date);
+    syncMonthTo(date);
   }
 
   function goToToday() {
     const now = startOfDay(new Date());
-    currentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    syncMonthTo(now);
     selectedDayKey = toDayKey(now);
   }
 
   function selectDay(cell: CalendarCell) {
+    if (viewMode !== "day") {
+      previousView = viewMode;
+    }
     selectedDayKey = cell.dayKey;
-    if (!cell.inCurrentMonth) {
-      currentMonth = new Date(cell.date.getFullYear(), cell.date.getMonth(), 1);
+    syncMonthTo(cell.date);
+    viewMode = "day";
+  }
+
+  function goBack() {
+    if (!previousView) return;
+    viewMode = previousView;
+    previousView = null;
+  }
+
+  function handleEventClick(e: MouseEvent, item: EnrichedEvent) {
+    e.stopPropagation();
+    openDetail(item);
+  }
+
+  function setView(mode: string) {
+    const next = mode as ViewMode;
+    if (next !== "day") {
+      previousView = null;
+    }
+    viewMode = next;
+    if (next === "day" || next === "week") {
+      syncMonthTo(parseDayKey(selectedDayKey));
     }
   }
 
@@ -418,12 +488,18 @@
     return map;
   });
 
-  const monthTitle = $derived(
-    currentMonth.toLocaleDateString(undefined, {
-      month: "long",
-      year: "numeric",
-    }),
-  );
+  function makeCell(date: Date, inCurrentMonth: boolean): CalendarCell {
+    const dayKey = toDayKey(date);
+    return {
+      date,
+      dayKey,
+      dayNumber: date.getDate(),
+      weekdayLabel: date.toLocaleDateString(undefined, { weekday: "short" }),
+      inCurrentMonth,
+      isToday: dayKey === todayKey,
+      events: sortChronological(eventsByDay.get(dayKey) ?? []),
+    };
+  }
 
   const calendarCells = $derived.by<CalendarCell[]>(() => {
     const year = currentMonth.getFullYear();
@@ -436,94 +512,88 @@
     const totalNeeded = startOffset + lastOfMonth.getDate();
     const cellCount = totalNeeded > 35 ? 42 : 35;
 
-    const cells: CalendarCell[] = [];
-    for (let i = 0; i < cellCount; i++) {
+    return Array.from({ length: cellCount }, (_, i) => {
       const d = new Date(
         gridStart.getFullYear(),
         gridStart.getMonth(),
         gridStart.getDate() + i,
       );
-      const dayKey = toDayKey(d);
-      cells.push({
-        date: d,
-        dayKey,
-        dayNumber: d.getDate(),
-        inCurrentMonth: d.getMonth() === month && d.getFullYear() === year,
-        isToday: dayKey === todayKey,
-        events: eventsByDay.get(dayKey) ?? [],
-      });
-    }
-    return cells;
+      return makeCell(d, d.getMonth() === month && d.getFullYear() === year);
+    });
   });
 
-  const monthEventCount = $derived.by(() => {
-    const year = currentMonth.getFullYear();
-    const month = currentMonth.getMonth();
-    let count = 0;
-    for (const item of enrichedEvents) {
-      if (
-        item.date &&
-        item.date.getFullYear() === year &&
-        item.date.getMonth() === month
-      ) {
-        count++;
-      }
-    }
-    return count;
+  const weekStart = $derived.by(() => {
+    const sel = parseDayKey(selectedDayKey);
+    return new Date(
+      sel.getFullYear(),
+      sel.getMonth(),
+      sel.getDate() - sel.getDay(),
+    );
   });
 
-  const selectedDayDate = $derived(parseDayKey(selectedDayKey));
-  const selectedDayEvents = $derived(eventsByDay.get(selectedDayKey) ?? []);
-  const selectedDayHeading = $derived(
-    formatGroupHeading(selectedDayKey, today),
+  const weekCells = $derived.by<CalendarCell[]>(() =>
+    Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(
+        weekStart.getFullYear(),
+        weekStart.getMonth(),
+        weekStart.getDate() + i,
+      );
+      return makeCell(d, true);
+    }),
   );
 
-  const agendaGroups = $derived.by<AgendaGroup[]>(() => {
-    const days = agendaRange === "all" ? 0 : Number(agendaRange);
-    const cutoff =
-      days > 0
-        ? new Date(
-            today.getFullYear(),
-            today.getMonth(),
-            today.getDate() + days,
-            23,
-            59,
-            59,
-            999,
-          )
-        : null;
+  const weekEnd = $derived(
+    new Date(
+      weekStart.getFullYear(),
+      weekStart.getMonth(),
+      weekStart.getDate() + 6,
+    ),
+  );
 
-    const filtered = enrichedEvents.filter((item) => {
-      if (!cutoff || !item.date) return true;
-      return item.date <= cutoff;
+  const selectedDayDate = $derived(parseDayKey(selectedDayKey));
+  const selectedDayEvents = $derived(
+    sortChronological(eventsByDay.get(selectedDayKey) ?? []),
+  );
+
+  const monthTitle = $derived(
+    currentMonth.toLocaleDateString(undefined, {
+      month: "long",
+      year: "numeric",
+    }),
+  );
+
+  const weekTitle = $derived.by(() => {
+    const sameMonth =
+      weekStart.getMonth() === weekEnd.getMonth() &&
+      weekStart.getFullYear() === weekEnd.getFullYear();
+    const start = weekStart.toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
     });
-
-    const grouped = new Map<string, EnrichedEvent[]>();
-    for (const item of filtered) {
-      const key = item.dayKey ?? "unscheduled";
-      const list = grouped.get(key);
-      if (list) {
-        list.push(item);
-      } else {
-        grouped.set(key, [item]);
-      }
-    }
-
-    const keys = Array.from(grouped.keys()).sort((a, b) => {
-      if (a === "unscheduled") return 1;
-      if (b === "unscheduled") return -1;
-      return a.localeCompare(b);
+    const end = weekEnd.toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
     });
+    return sameMonth
+      ? `${weekStart.toLocaleDateString(undefined, { month: "long" })} ${weekStart.getDate()}–${weekEnd.getDate()}, ${weekEnd.getFullYear()}`
+      : `${start} – ${end}`;
+  });
 
-    return keys.map((key) => {
-      const heading = formatGroupHeading(key, today);
-      return {
-        key,
-        ...heading,
-        events: grouped.get(key) ?? [],
-      };
+  const periodTitle = $derived.by(() => {
+    if (viewMode === "month") return monthTitle;
+    if (viewMode === "week") return weekTitle;
+    return selectedDayDate.toLocaleDateString(undefined, {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
     });
   });
+
+  const viewLabel = $derived(
+    viewOptions.find((o) => o.value === viewMode)?.label ?? "Month",
+  );
 
   const activeMessageHtml = $derived(
     activeEvent ? linkifyText(activeEvent.messageText) : "",
@@ -533,29 +603,119 @@
 <section class="calendar-panel">
   <header class="panel-header">
     <div class="header-left">
-      <div class="panel-title">
-        <h1 class="panel-title-text">Calendar</h1>
+      {#if viewMode === "day" && previousView}
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props: tooltipProps })}
+              <button
+                {...tooltipProps}
+                type="button"
+                class="nav-btn back-btn"
+                onclick={goBack}
+                aria-label="Back to {previousView}"
+              >
+                <ArrowLeftLinear size={14} />
+                <span>{previousView === "week" ? "Week" : "Month"}</span>
+              </button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content side="bottom">Back to {previousView}</Tooltip.Content>
+        </Tooltip.Root>
+      {/if}
+      <h1 class="period-title">{periodTitle}</h1>
+      <div class="nav-group">
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props: tooltipProps })}
+              <button
+                {...tooltipProps}
+                type="button"
+                class="icon-btn"
+                onclick={prevPeriod}
+                aria-label="Previous period"
+              >
+                <ArrowLeftLinear size={15} />
+              </button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content side="bottom">Previous</Tooltip.Content>
+        </Tooltip.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props: tooltipProps })}
+              <button
+                {...tooltipProps}
+                type="button"
+                class="icon-btn"
+                onclick={nextPeriod}
+                aria-label="Next period"
+              >
+                <ArrowRightLinear size={15} />
+              </button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content side="bottom">Next</Tooltip.Content>
+        </Tooltip.Root>
+        <button type="button" class="nav-btn" onclick={goToToday}>
+          Today
+        </button>
       </div>
     </div>
     <div class="controls">
-      <div class="view-toggle" role="group" aria-label="Calendar view">
-        <button
-          type="button"
-          class={["filter-btn", { active: viewMode === "month" }]}
-          aria-pressed={viewMode === "month"}
-          onclick={() => (viewMode = "month")}
-        >
-          Month
-        </button>
-        <button
-          type="button"
-          class={["filter-btn", { active: viewMode === "agenda" }]}
-          aria-pressed={viewMode === "agenda"}
-          onclick={() => (viewMode = "agenda")}
-        >
-          Agenda
-        </button>
-      </div>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props: menuProps })}
+            <Tooltip.Root>
+              <Tooltip.Trigger>
+                {#snippet child({ props: tooltipProps })}
+                  <button
+                    {...tooltipProps}
+                    {...menuProps}
+                    type="button"
+                    class="view-menu-btn"
+                    aria-label="Calendar view"
+                  >
+                    <span>{viewLabel}</span>
+                    <AltArrowDownLinear size={14} aria-hidden="true" />
+                  </button>
+                {/snippet}
+              </Tooltip.Trigger>
+              <Tooltip.Content side="bottom">View</Tooltip.Content>
+            </Tooltip.Root>
+          {/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="w-36">
+          <DropdownMenu.RadioGroup
+            value={viewMode}
+            onValueChange={(value) => setView(value)}
+          >
+            {#each viewOptions as option (option.value)}
+              <DropdownMenu.RadioItem value={option.value}>
+                {option.label}
+              </DropdownMenu.RadioItem>
+            {/each}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+      <Tooltip.Root>
+        <Tooltip.Trigger>
+          {#snippet child({ props: tooltipProps })}
+            <button
+              {...tooltipProps}
+              type="button"
+              class={["icon-btn", { active: sidebarOpen }]}
+              onclick={() => (sidebarOpen = !sidebarOpen)}
+              aria-pressed={sidebarOpen}
+              aria-label={sidebarOpen ? "Collapse panel" : "Expand panel"}
+            >
+              <Columns2Linear size={15} />
+            </button>
+          {/snippet}
+        </Tooltip.Trigger>
+        <Tooltip.Content side="bottom">
+          {sidebarOpen ? "Collapse panel" : "Expand panel"}
+        </Tooltip.Content>
+      </Tooltip.Root>
       <RefreshButton
         onRefresh={handleRefresh}
         inline
@@ -571,10 +731,6 @@
       role="status"
       aria-label="Loading calendar"
     >
-      <div class="skeleton-toolbar" aria-hidden="true">
-        <Skeleton class="h-5.5 w-45" />
-        <Skeleton class="h-7.5 w-35" />
-      </div>
       <div class="skeleton-calendar" aria-hidden="true">
         {#each Array.from({ length: 35 }, (_, i) => i) as idx (idx)}
           <Skeleton class="h-full w-full rounded-none" />
@@ -587,292 +743,218 @@
         Try again
       </button>
     </div>
-  {:else}
-    {#if events !== null}
-      {#if viewMode === "month"}
-        <div class="month-layout" aria-busy={refreshing}>
-          <div class="calendar-main">
-            <div class="month-toolbar">
-              <div class="month-heading-group">
-                <h2 class="month-title">{monthTitle}</h2>
-                <span class="month-count">
-                  {monthEventCount}
-                  {monthEventCount === 1 ? "event" : "events"}
-                </span>
-              </div>
-              <div class="month-nav">
-                <button
-                  type="button"
-                  class="nav-btn"
-                  onclick={goToToday}
-                  aria-label="Jump to today"
-                >
-                  Today
-                </button>
-                <div class="nav-arrows">
-                  <button
-                    type="button"
-                    class="icon-btn"
-                    onclick={prevMonth}
-                    aria-label="Previous month"
-                    title="Previous month"
-                  >
-                    <ArrowLeftLinear size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    class="icon-btn"
-                    onclick={nextMonth}
-                    aria-label="Next month"
-                    title="Next month"
-                  >
-                    <ArrowRightLinear size={15} />
-                  </button>
-                </div>
-              </div>
+  {:else if events !== null}
+    <div class="layout" aria-busy={refreshing}>
+      <div class="calendar-main">
+        {#if viewMode === "month"}
+          <div class="grid-wrapper">
+            <div class="weekday-row" aria-hidden="true">
+              {#each weekdayLabels as label (label)}
+                <div class="weekday-label">{label}</div>
+              {/each}
             </div>
-
-            <div class="calendar-grid-wrapper">
-              <div class="weekday-row" aria-hidden="true">
-                {#each weekdayLabels as label (label)}
-                  <div class="weekday-label">{label}</div>
-                {/each}
-              </div>
-
-              <div class="calendar-grid" role="grid" aria-label={monthTitle}>
-                {#each calendarCells as cell (cell.dayKey)}
-                  <div
-                    class={[
-                      "day-cell",
-                      {
-                        "outside-month": !cell.inCurrentMonth,
-                        "is-today": cell.isToday,
-                        "is-selected": cell.dayKey === selectedDayKey,
-                      },
-                    ]}
-                    role="gridcell"
-                    aria-selected={cell.dayKey === selectedDayKey}
+            <div class="month-grid" role="grid" aria-label={monthTitle}>
+              {#each calendarCells as cell (cell.dayKey)}
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <div
+                  class={[
+                    "day-cell",
+                    {
+                      "outside-month": !cell.inCurrentMonth,
+                      "is-today": cell.isToday,
+                      "is-selected": cell.dayKey === selectedDayKey,
+                    },
+                  ]}
+                  role="gridcell"
+                  tabindex="0"
+                  aria-selected={cell.dayKey === selectedDayKey}
+                  onclick={() => selectDay(cell)}
+                >
+                  <button
+                    type="button"
+                    class="day-header"
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      selectDay(cell);
+                    }}
+                    aria-label={cell.date.toLocaleDateString(undefined, {
+                      weekday: "long",
+                      month: "long",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
                   >
-                    <button
-                      type="button"
-                      class="day-header"
-                      onclick={() => selectDay(cell)}
-                      aria-label={cell.date.toLocaleDateString(undefined, {
-                        weekday: "long",
-                        month: "long",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    >
-                      <span class="day-number">{cell.dayNumber}</span>
-                    </button>
-
-                    {#if cell.events.length > 0}
-                      <ul class="cell-events">
-                        {#each cell.events.slice(0, MAX_CELL_EVENTS) as item (item.key)}
-                          <li>
-                            <button
-                              type="button"
-                              class="event-pill"
-                              style="--event-color: {item.meta
-                                .color}; --event-bg: {item.meta.bg}"
-                              onclick={() => {
-                                selectDay(cell);
-                                openDetail(item);
-                              }}
-                              title="{item.timeLabel} · {item.event.title}"
-                            >
-                              <span class="event-dot" aria-hidden="true"></span>
-                              <span class="event-pill-text">
-                                {item.event.title}
-                              </span>
-                            </button>
-                          </li>
-                        {/each}
-                      </ul>
-                      {#if cell.events.length > MAX_CELL_EVENTS}
-                        <button
-                          type="button"
-                          class="more-btn"
-                          onclick={() => selectDay(cell)}
-                        >
-                          +{cell.events.length - MAX_CELL_EVENTS} more
-                        </button>
-                      {/if}
+                    <span class="day-number">{cell.dayNumber}</span>
+                  </button>
+                  {#if cell.events.length > 0}
+                    <ul class="cell-events">
+                      {#each cell.events.slice(0, MAX_CELL_EVENTS) as item (item.key)}
+                        <li>
+                          <Tooltip.Root>
+                            <Tooltip.Trigger>
+                              {#snippet child({ props: tooltipProps })}
+                                <button
+                                  {...tooltipProps}
+                                  type="button"
+                                  class="event-pill"
+                                  style="--event-color: {item.meta
+                                    .color}; --event-bg: {item.meta.bg}"
+                                  onclick={(e) => handleEventClick(e, item)}
+                                >
+                                  <span class="event-dot" aria-hidden="true"></span>
+                                  <span class="event-pill-text">
+                                    {item.event.title}
+                                  </span>
+                                </button>
+                              {/snippet}
+                            </Tooltip.Trigger>
+                            <Tooltip.Content>
+                              {item.timeLabel} · {item.event.title}
+                            </Tooltip.Content>
+                          </Tooltip.Root>
+                        </li>
+                      {/each}
+                    </ul>
+                    {#if cell.events.length > MAX_CELL_EVENTS}
+                      <button
+                        type="button"
+                        class="more-btn"
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          selectDay(cell);
+                        }}
+                      >
+                        +{cell.events.length - MAX_CELL_EVENTS} more
+                      </button>
                     {/if}
-                  </div>
-                {/each}
-              </div>
+                  {/if}
+                </div>
+              {/each}
             </div>
           </div>
-
-          <aside class="day-sidebar" aria-label="Selected day events">
-            <header class="day-sidebar-header">
-              <div class="day-sidebar-heading">
-                <h3 class="day-sidebar-title">
-                  {selectedDayHeading.label}
-                </h3>
-                <p class="day-sidebar-subtitle">
-                  {selectedDayDate.toLocaleDateString(undefined, {
-                    weekday: "short",
+        {:else if viewMode === "week"}
+          <div class="week-grid" role="grid" aria-label={weekTitle}>
+            {#each weekCells as cell (cell.dayKey)}
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
+              <div
+                class={[
+                  "week-cell",
+                  {
+                    "is-today": cell.isToday,
+                    "is-selected": cell.dayKey === selectedDayKey,
+                  },
+                ]}
+                role="gridcell"
+                tabindex="0"
+                aria-selected={cell.dayKey === selectedDayKey}
+                onclick={() => selectDay(cell)}
+              >
+                <button
+                  type="button"
+                  class="week-header"
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    selectDay(cell);
+                  }}
+                  aria-label={cell.date.toLocaleDateString(undefined, {
+                    weekday: "long",
                     month: "long",
                     day: "numeric",
                     year: "numeric",
                   })}
-                </p>
+                >
+                  <span class="weekday-label-cell">{cell.weekdayLabel}</span>
+                  <span class="day-number">{cell.dayNumber}</span>
+                </button>
+                <ul class="week-events">
+                  {#each cell.events as item (item.key)}
+                    <li>
+                      <Tooltip.Root>
+                        <Tooltip.Trigger>
+                          {#snippet child({ props: tooltipProps })}
+                            <button
+                              {...tooltipProps}
+                              type="button"
+                              class="event-pill"
+                              style="--event-color: {item.meta
+                                .color}; --event-bg: {item.meta.bg}"
+                              onclick={(e) => handleEventClick(e, item)}
+                            >
+                              <span class="event-dot" aria-hidden="true"></span>
+                              <span class="event-pill-text">{item.event.title}</span>
+                            </button>
+                          {/snippet}
+                        </Tooltip.Trigger>
+                        <Tooltip.Content>
+                          {item.timeLabel} · {item.event.title}
+                        </Tooltip.Content>
+                      </Tooltip.Root>
+                    </li>
+                  {:else}
+                    <li class="week-empty" aria-hidden="true"></li>
+                  {/each}
+                </ul>
               </div>
-              <span class="day-sidebar-count">
-                {selectedDayEvents.length}
-              </span>
-            </header>
-
+            {/each}
+          </div>
+        {:else}
+          <div class="day-view" aria-label={periodTitle}>
             {#if selectedDayEvents.length === 0}
               <div class="day-empty">
                 <span class="day-empty-icon" aria-hidden="true">
-                  <CalendarLinear size={28} />
+                  <CalendarLinear size={40} />
                 </span>
-                <p class="day-empty-title">No events due</p>
+                <p class="day-empty-title">Nothing scheduled</p>
                 <p class="day-empty-subtitle">
-                  Nothing scheduled for this day.
+                  Clear day ahead. Enjoy the calm.
                 </p>
               </div>
             {:else}
-              <ul class="day-event-list">
+              <ul class="day-timeline">
                 {#each selectedDayEvents as item (item.key)}
                   <li>
                     <button
                       type="button"
-                      class="day-event-card"
+                      class="day-row"
                       style="--event-color: {item.meta.color}"
                       onclick={() => openDetail(item)}
                     >
-                      <div class="day-event-top">
-                        <span
-                          class="type-icon"
-                          style="color: {item.meta.color}"
-                          aria-hidden="true"
-                        >
-                          <item.meta.icon size={15} />
+                      <span class="day-row-time">{item.timeLabel}</span>
+                      <span class="day-row-main">
+                        <span class="day-row-title">{item.event.title}</span>
+                        <span class="day-row-meta">
+                          {item.meta.label}
+                          {#if item.relativeLabel}
+                            · {item.relativeLabel}
+                          {/if}
                         </span>
-                        <span class="day-event-type">{item.meta.label}</span>
-                        <span class="day-event-time">{item.timeLabel}</span>
-                      </div>
-                      <p class="day-event-title">{item.event.title}</p>
-                      {#if item.messageText}
-                        <p class="day-event-message">{item.messageText}</p>
-                      {/if}
+                        {#if item.messageText}
+                          <span class="day-row-message">
+                            {item.messageText}
+                          </span>
+                        {/if}
+                      </span>
                     </button>
                   </li>
                 {/each}
               </ul>
             {/if}
-          </aside>
-        </div>
-      {:else}
-        <div class="agenda-view" aria-busy={refreshing}>
-          <div class="agenda-toolbar">
-            <span class="agenda-label">Show</span>
-            <div class="range-filters" role="group" aria-label="Agenda range">
-              <button
-                type="button"
-                class={["filter-btn", { active: agendaRange === "all" }]}
-                aria-pressed={agendaRange === "all"}
-                onclick={() => (agendaRange = "all")}
-              >
-                All upcoming
-              </button>
-              <button
-                type="button"
-                class={["filter-btn", { active: agendaRange === "7" }]}
-                aria-pressed={agendaRange === "7"}
-                onclick={() => (agendaRange = "7")}
-              >
-                Next 7 days
-              </button>
-              <button
-                type="button"
-                class={["filter-btn", { active: agendaRange === "30" }]}
-                aria-pressed={agendaRange === "30"}
-                onclick={() => (agendaRange = "30")}
-              >
-                Next 30 days
-              </button>
-            </div>
           </div>
+        {/if}
+      </div>
 
-          {#if agendaGroups.length === 0}
-            <div class="empty">
-              <div class="empty-icon" aria-hidden="true">
-                <SleepingSquareLinear size={44} />
-              </div>
-              <p class="empty-title">Nothing scheduled</p>
-              <p class="empty-subtitle">
-                No upcoming deadlines in this timeframe.
-              </p>
-            </div>
-          {:else}
-            <div class="agenda-list">
-              {#each agendaGroups as group (group.key)}
-                <section class="agenda-group">
-                  <header class="agenda-group-header">
-                    <h2
-                      class={[
-                        "agenda-group-title",
-                        { "is-today": group.isToday },
-                      ]}
-                    >
-                      {group.label}
-                    </h2>
-                    <span class="agenda-group-sublabel">{group.sublabel}</span>
-                  </header>
-                  <ul class="agenda-items">
-                    {#each group.events as item (item.key)}
-                      <li>
-                        <button
-                          type="button"
-                          class="agenda-card"
-                          style="--event-color: {item.meta.color}"
-                          onclick={() => openDetail(item)}
-                        >
-                          <span
-                            class="type-icon"
-                            style="color: {item.meta.color}"
-                            role="img"
-                            aria-label={item.meta.label}
-                            title={item.meta.label}
-                          >
-                            <item.meta.icon size={17} />
-                          </span>
-                          <div class="agenda-card-main">
-                            <h3 class="agenda-card-title">
-                              {item.event.title}
-                            </h3>
-                            <div class="agenda-card-meta">
-                              <span>{item.meta.label}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>{item.timeLabel}</span>
-                              {#if item.relativeLabel}
-                                <span aria-hidden="true">·</span>
-                                <span class="relative-label">
-                                  {item.relativeLabel}
-                                </span>
-                              {/if}
-                            </div>
-                          </div>
-                          <span class="card-arrow" aria-hidden="true">
-                            <ArrowRightLinear size={14} />
-                          </span>
-                        </button>
-                      </li>
-                    {/each}
-                  </ul>
-                </section>
-              {/each}
-            </div>
-          {/if}
-        </div>
+      {#if sidebarOpen}
+        <aside class="sidebar" aria-label="Next Actions">
+          <NextActionsPanel
+            items={nextActions}
+            loading={loadingNextActions}
+            {refreshing}
+            failed={nextActionsFailed}
+            onRetry={loadNextActions}
+          />
+        </aside>
       {/if}
-    {/if}
+    </div>
   {/if}
 
   <dialog
@@ -906,9 +988,7 @@
           <p class="detail-date">
             {activeEvent.dateTimeLabel}
             {#if activeEvent.relativeLabel}
-              <span class="detail-relative">
-                · {activeEvent.relativeLabel}
-              </span>
+              <span class="detail-relative">· {activeEvent.relativeLabel}</span>
             {/if}
           </p>
         </div>
@@ -981,41 +1061,37 @@
     min-width: 0;
   }
 
-  .panel-title {
-    min-width: 0;
-  }
-
-  .panel-title-text {
+  .period-title {
     margin: 0;
     font-size: 1rem;
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--text);
-  }
-
-  .panel-subtitle {
-    margin: 0.125rem 0 0;
-    font-size: 0.8125rem;
-    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .controls,
-  .view-toggle,
-  .range-filters {
+  .nav-group {
     display: flex;
     align-items: center;
     gap: 0.375rem;
-    flex-wrap: wrap;
+    flex-shrink: 0;
   }
 
-  .filter-btn {
+  .nav-btn,
+  .icon-btn,
+  .view-menu-btn {
     display: inline-flex;
     align-items: center;
-    padding: 0.3125rem 0.75rem;
+    justify-content: center;
+    gap: 0.35rem;
+    height: 32px;
     border: 1px solid var(--border);
+    border-radius: var(--radius);
     background: var(--input);
     color: var(--text-muted);
-    border-radius: 999px;
     font-size: 0.8rem;
     font-weight: 500;
     cursor: pointer;
@@ -1025,33 +1101,51 @@
       background-color 0.15s ease;
   }
 
-  .filter-btn:hover {
-    border-color: #3a4659;
+  .nav-btn {
+    padding: 0 0.75rem;
+  }
+
+  .icon-btn {
+    width: 32px;
+    padding: 0;
+  }
+
+  .view-menu-btn {
+    padding: 0 0.625rem;
     color: var(--text);
   }
 
-  .filter-btn.active {
+  .nav-btn:hover,
+  .icon-btn:hover,
+  .view-menu-btn:hover {
+    border-color: var(--text);
+    color: var(--text);
+  }
+
+  .icon-btn.active {
     border-color: var(--accent);
     color: var(--text);
     background: rgba(227, 36, 52, 0.14);
   }
 
-  .filter-btn:focus-visible {
+  .nav-btn:focus-visible,
+  .icon-btn:focus-visible,
+  .view-menu-btn:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
   }
 
   .state-message {
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.875rem;
     flex: 1;
     padding: 3rem 1.5rem;
-    text-align: center;
-    color: var(--text-muted);
-    font-size: 0.9rem;
+  }
+
+  .back-btn {
+    padding: 0 0.625rem;
+    color: var(--text);
   }
 
   .retry-btn {
@@ -1070,18 +1164,10 @@
   }
 
   .loading-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    padding: 1.25rem 1.5rem;
     flex: 1;
-    overflow: hidden;
-  }
-
-  .skeleton-toolbar {
+    min-height: 0;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    padding: 1rem 1.25rem 1.25rem 1.5rem;
   }
 
   .skeleton-calendar {
@@ -1096,114 +1182,27 @@
     overflow: hidden;
   }
 
-  /* Month view */
-  .month-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 290px;
+  .layout {
+    display: flex;
     flex: 1;
     min-height: 0;
     overflow: hidden;
   }
 
   .calendar-main {
-    display: flex;
-    flex-direction: column;
+    flex: 1;
     min-width: 0;
     min-height: 0;
-    padding: 1rem 1.25rem 1.25rem 1.5rem;
-    gap: 0.75rem;
-    overflow: auto;
-  }
-
-  .month-toolbar {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-shrink: 0;
+    flex-direction: column;
+    overflow: hidden;
   }
 
-  .month-heading-group {
-    display: flex;
-    align-items: baseline;
-    gap: 0.625rem;
-    min-width: 0;
-  }
-
-  .month-title {
-    margin: 0;
-    font-size: 1.05rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--text);
-  }
-
-  .month-count {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .month-nav {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-shrink: 0;
-  }
-
-  .nav-arrows {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-
-  .nav-btn,
-  .icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 32px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--input);
-    color: var(--text-muted);
-    font-size: 0.8rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition:
-      border-color 0.15s ease,
-      color 0.15s ease;
-  }
-
-  .nav-btn {
-    padding: 0 0.75rem;
-  }
-
-  .icon-btn {
-    width: 32px;
-    padding: 0;
-  }
-
-  .nav-btn:hover,
-  .icon-btn:hover {
-    border-color: var(--text);
-    color: var(--text);
-  }
-
-  .nav-btn:focus-visible,
-  .icon-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
-  }
-
-  .calendar-grid-wrapper {
+  .grid-wrapper {
     display: flex;
     flex-direction: column;
     flex: 1;
-    min-height: 440px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
+    min-height: 0;
     background: var(--border);
   }
 
@@ -1224,12 +1223,13 @@
     color: var(--text-muted);
   }
 
-  .calendar-grid {
+  .month-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    grid-auto-rows: minmax(84px, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
     gap: 1px;
     flex: 1;
+    min-height: 0;
     background: var(--border);
   }
 
@@ -1242,6 +1242,7 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
+    cursor: pointer;
     transition: background-color 0.15s ease;
   }
 
@@ -1249,20 +1250,18 @@
     background: #171717;
   }
 
-  .day-cell.outside-month {
-    background: var(--panel);
-  }
-
   .day-cell.outside-month .day-number {
     color: #535d70;
   }
 
-  .day-cell.is-selected {
+  .day-cell.is-selected,
+  .week-cell.is-selected {
     background: var(--panel);
     box-shadow: inset 0 0 0 1px rgba(227, 36, 52, 0.55);
   }
 
-  .day-header {
+  .day-header,
+  .week-header {
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -1274,7 +1273,15 @@
     flex-shrink: 0;
   }
 
-  .day-header:focus-visible {
+  .week-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    padding: 0.375rem 0.25rem 0.25rem;
+  }
+
+  .day-header:focus-visible,
+  .week-header:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
     border-radius: 4px;
@@ -1294,13 +1301,23 @@
     color: var(--text);
   }
 
-  .day-cell.is-today .day-number {
+  .day-cell.is-today .day-number,
+  .week-cell.is-today .day-number {
     background: var(--accent);
     color: #ffffff;
     font-weight: 600;
   }
 
-  .cell-events {
+  .weekday-label-cell {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .cell-events,
+  .week-events {
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
@@ -1308,6 +1325,12 @@
     margin: 0;
     padding: 0;
     min-width: 0;
+  }
+
+  .week-events {
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1;
   }
 
   .event-pill {
@@ -1363,14 +1386,134 @@
     font-size: 0.68rem;
     font-weight: 600;
     cursor: pointer;
+    flex-shrink: 0;
   }
 
   .more-btn:hover {
     color: var(--text);
   }
 
-  /* Selected day sidebar */
-  .day-sidebar {
+  .week-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 1px;
+    flex: 1;
+    min-height: 0;
+    background: var(--border);
+  }
+
+  .week-cell {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0.25rem 0.375rem 0.5rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .week-cell:hover {
+    background: #171717;
+  }
+
+  .week-empty {
+    list-style: none;
+  }
+
+  /* Day view (main) */
+  .day-view {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem 1.5rem 1.5rem;
+  }
+
+  .day-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0 auto;
+    padding: 0;
+    max-width: 720px;
+  }
+
+  .day-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    width: 100%;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--event-color);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .day-row:hover {
+    border-color: #3a4659;
+    border-left-color: var(--event-color);
+    background: #171717;
+  }
+
+  .day-row:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
+  }
+
+  .day-row-time {
+    flex: 0 0 72px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    white-space: nowrap;
+    padding-top: 0.1rem;
+  }
+
+  .day-row-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .day-row-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  .day-row-meta {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+
+  .day-row-message {
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    flex: 0 0 300px;
     display: flex;
     flex-direction: column;
     border-left: 1px solid var(--border);
@@ -1380,34 +1523,78 @@
     overflow: hidden;
   }
 
-  .day-sidebar-header {
+  .sidebar-tabs {
+    display: flex;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-tab {
+    flex: 1;
+    padding: 0.65rem 0.5rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .sidebar-tab:hover {
+    color: var(--text);
+  }
+
+  .sidebar-tab.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
+
+  .sidebar-tab:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px rgba(227, 36, 52, 0.25);
+  }
+
+  .day-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .day-panel-header {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 1rem 1.25rem;
+    padding: 0.875rem 1rem;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
 
-  .day-sidebar-heading {
+  .day-panel-heading {
     min-width: 0;
   }
 
-  .day-sidebar-title {
+  .day-panel-title {
     margin: 0;
     font-size: 0.95rem;
     font-weight: 600;
     color: var(--text);
   }
 
-  .day-sidebar-subtitle {
+  .day-panel-subtitle {
     margin: 0.125rem 0 0;
     font-size: 0.78rem;
     color: var(--text-muted);
   }
 
-  .day-sidebar-count {
+  .day-panel-count {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1421,6 +1608,7 @@
     font-size: 0.74rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
   }
 
   .day-empty {
@@ -1438,39 +1626,40 @@
     display: inline-flex;
     color: var(--text-muted);
     opacity: 0.45;
-    margin-bottom: 0.25rem;
   }
 
   .day-empty-title {
     margin: 0;
     font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--text);
+    font-weight: 500;
+    color: var(--text-muted);
   }
 
   .day-empty-subtitle {
     margin: 0;
-    font-size: 0.78rem;
+    font-size: 0.85rem;
     color: var(--text-muted);
+    opacity: 0.8;
   }
 
   .day-event-list {
     display: flex;
     flex-direction: column;
-    gap: 0.625rem;
+    gap: 0.5rem;
     list-style: none;
     margin: 0;
-    padding: 1rem 1.25rem;
+    padding: 0.875rem 1rem;
     overflow-y: auto;
     flex: 1;
+    min-height: 0;
   }
 
   .day-event-card {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.3rem;
     width: 100%;
-    padding: 0.75rem 0.875rem;
+    padding: 0.625rem 0.75rem;
     border: 1px solid var(--border);
     border-left: 3px solid var(--event-color);
     border-radius: 8px;
@@ -1498,13 +1687,12 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     color: var(--text-muted);
   }
 
   .day-event-type {
     font-weight: 600;
-    color: var(--text-muted);
   }
 
   .day-event-time {
@@ -1514,8 +1702,7 @@
   }
 
   .day-event-title {
-    margin: 0;
-    font-size: 0.875rem;
+    font-size: 0.85rem;
     font-weight: 600;
     line-height: 1.35;
     color: var(--text);
@@ -1523,8 +1710,7 @@
   }
 
   .day-event-message {
-    margin: 0;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     line-height: 1.45;
     color: var(--text-muted);
     display: -webkit-box;
@@ -1539,190 +1725,6 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-  }
-
-  /* Agenda view */
-  .agenda-view {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .agenda-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0.75rem 1.5rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--panel);
-    flex-shrink: 0;
-  }
-
-  .agenda-label {
-    font-size: 0.78rem;
-    font-weight: 500;
-    color: var(--text-muted);
-  }
-
-  .agenda-list {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-    padding: 1.25rem 1.5rem 2rem;
-    overflow-y: auto;
-    flex: 1;
-  }
-
-  .agenda-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.625rem;
-  }
-
-  .agenda-group-header {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    padding-bottom: 0.375rem;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .agenda-group-title {
-    margin: 0;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .agenda-group-title.is-today {
-    color: var(--accent);
-  }
-
-  .agenda-group-sublabel {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-  }
-
-  .agenda-items {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  .agenda-card {
-    display: flex;
-    align-items: center;
-    gap: 0.875rem;
-    width: 100%;
-    padding: 0.85rem 1rem;
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--event-color);
-    border-radius: 10px;
-    background: var(--panel);
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      border-color 0.15s ease,
-      background-color 0.15s ease,
-      transform 0.15s ease;
-  }
-
-  .agenda-card:hover {
-    border-color: #3a4659;
-    border-left-color: var(--event-color);
-    background: #171717;
-    transform: translateY(-1px);
-  }
-
-  .agenda-card:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(227, 36, 52, 0.25);
-  }
-
-  .agenda-card-main {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    min-width: 0;
-    flex: 1;
-  }
-
-  .agenda-card-title {
-    margin: 0;
-    font-size: 0.925rem;
-    font-weight: 600;
-    color: var(--text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .agenda-card-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-    font-size: 0.78rem;
-    color: var(--text-muted);
-  }
-
-  .relative-label {
-    color: var(--text);
-    font-weight: 500;
-  }
-
-  .card-arrow {
-    display: inline-flex;
-    align-items: center;
-    color: var(--text-muted);
-    transition:
-      transform 0.15s ease,
-      color 0.15s ease;
-  }
-
-  .agenda-card:hover .card-arrow {
-    color: var(--accent-hover);
-    transform: translateX(3px);
-  }
-
-  .empty {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 0;
-    gap: 0.625rem;
-    padding: 2rem;
-    text-align: center;
-  }
-
-  .empty-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 72px;
-    height: 72px;
-    opacity: 0.45;
-  }
-
-  .empty-title {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .empty-subtitle {
-    margin: 0;
-    font-size: 0.875rem;
-    color: var(--text-muted);
   }
 
   /* Native modal dialog */
@@ -1909,31 +1911,27 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .filter-btn,
     .nav-btn,
     .icon-btn,
+    .view-menu-btn,
     .day-cell,
+    .week-cell,
     .event-pill,
     .day-event-card,
-    .agenda-card,
-    .card-arrow,
+    .day-row,
+    .sidebar-tab,
     .detail-link-btn {
       transition: none;
-    }
-
-    .agenda-card:hover,
-    .agenda-card:hover .card-arrow {
-      transform: none;
     }
   }
 
   @media (max-width: 960px) {
-    .month-layout {
-      grid-template-columns: 1fr;
-      grid-template-rows: minmax(0, 1fr) 240px;
+    .layout {
+      flex-direction: column;
     }
 
-    .day-sidebar {
+    .sidebar {
+      flex: 0 0 260px;
       border-left: none;
       border-top: 1px solid var(--border);
     }
@@ -1948,12 +1946,8 @@
       gap: 0.625rem;
     }
 
-    .calendar-main {
-      padding: 0.75rem 1rem;
-    }
-
-    .calendar-grid {
-      grid-auto-rows: minmax(64px, 1fr);
+    .month-grid {
+      grid-auto-rows: minmax(56px, 1fr);
     }
 
     .weekday-label {
@@ -1962,14 +1956,12 @@
       font-size: 0.65rem;
     }
 
-    .agenda-toolbar,
-    .agenda-list {
-      padding-inline: 1rem;
+    .day-view {
+      padding: 0.75rem 1rem 1rem;
     }
 
-    .filter-btn {
-      padding: 0.25rem 0.625rem;
-      font-size: 0.75rem;
+    .day-row-time {
+      flex-basis: 60px;
     }
   }
 </style>
