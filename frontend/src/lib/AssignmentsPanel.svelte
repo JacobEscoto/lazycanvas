@@ -343,10 +343,6 @@
     return assignmentCards.slice(start, start + pageSize);
   });
 
-  function goToPage(page: number) {
-    currentPage = Math.min(totalPages, Math.max(1, page));
-  }
-
   let assignmentCards = $derived(
     (assignments ?? []).map((assignment) => {
       const status = submissionMeta(assignment);
@@ -396,7 +392,7 @@
             <Skeleton class="h-3 w-[56%]" />
             <Skeleton class="h-2.5 w-[32%]" />
           </div>
-          <Skeleton class="h-5 w-[78px] rounded-full" />
+          <Skeleton class="h-5 w-19.5 rounded-full" />
         </div>
       {/each}
     </div>
@@ -628,17 +624,6 @@
     height: 100%;
     position: relative;
     color: var(--text);
-    font-family:
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      "Helvetica Neue",
-      Arial,
-      sans-serif,
-      "Apple Color Emoji",
-      "Segoe UI Emoji";
   }
 
   .state-message {

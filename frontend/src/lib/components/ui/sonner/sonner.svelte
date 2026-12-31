@@ -1,39 +1,43 @@
 <script lang="ts">
-	import { Toaster as Sonner, type ToasterProps as SonnerProps } from "svelte-sonner";
-	import Loader2Icon from '@lucide/svelte/icons/loader-2';
-	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
-	import OctagonXIcon from '@lucide/svelte/icons/octagon-x';
-	import InfoIcon from '@lucide/svelte/icons/info';
-	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
-
-	let { ...restProps }: SonnerProps = $props();
+  import {
+    Toaster as Sonner,
+    type ToasterProps as SonnerProps,
+  } from "svelte-sonner";
+  import {
+    CheckCircleLinear,
+    CloseCircleLinear,
+    DangerTriangleLinear,
+    InfoCircleLinear,
+    LoaderLinear,
+  } from "@icons-d2/svelte";
+  let { ...restProps }: SonnerProps = $props();
 </script>
 
 <Sonner
-	theme="dark"
-	position="top-center"
-	class="toaster group"
-	style="--normal-bg: var(--color-popover); --normal-text: var(--color-popover-foreground); --normal-border: var(--color-border);"
-	toastOptions={{
-		classes: {
-			toast: "cn-toast",
-		},
-	}}
-	{...restProps}
+  theme="dark"
+  position="top-center"
+  class="toaster group"
+  style="--normal-bg: var(--panel); --normal-text: var(--text); --normal-border: var(--border); --success-bg: var(--panel); --success-text: var(--text); --success-border: var(--border); --error-bg: var(--panel); --error-text: var(--text); --error-border: var(--border); --info-bg: var(--panel); --info-text: var(--text); --info-border: var(--border); --warning-bg: var(--panel); --warning-text: var(--text); --warning-border: var(--border); --border-radius: var(--radius);"
+  toastOptions={{
+    classes: {
+      toast: "cn-toast",
+    },
+  }}
+  {...restProps}
 >
-	{#snippet loadingIcon()}
-		<Loader2Icon class="size-4 animate-spin" />
-	{/snippet}
-	{#snippet successIcon()}
-		<CircleCheckIcon class="size-4" />
-	{/snippet}
-	{#snippet errorIcon()}
-		<OctagonXIcon class="size-4" />
-	{/snippet}
-	{#snippet infoIcon()}
-		<InfoIcon class="size-4" />
-	{/snippet}
-	{#snippet warningIcon()}
-		<TriangleAlertIcon class="size-4" />
-	{/snippet}
+  {#snippet loadingIcon()}
+    <LoaderLinear class="size-4 animate-spin text-muted-foreground" />
+  {/snippet}
+  {#snippet successIcon()}
+    <CheckCircleLinear size={16} color="var(--success)" />
+  {/snippet}
+  {#snippet errorIcon()}
+    <CloseCircleLinear size={16} color="var(--error)" />
+  {/snippet}
+  {#snippet infoIcon()}
+    <InfoCircleLinear size={16} color="#60a5fa" />
+  {/snippet}
+  {#snippet warningIcon()}
+    <DangerTriangleLinear size={16} color="#fbbf24" />
+  {/snippet}
 </Sonner>
