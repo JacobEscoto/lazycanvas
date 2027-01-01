@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/JacobEscoto/lazycanvas/internal/canvas"
-	"github.com/JacobEscoto/lazycanvas/internal/notify"
 	"github.com/JacobEscoto/lazycanvas/internal/services"
+	"github.com/JacobEscoto/lazycanvas/internal/watcher"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -84,10 +84,11 @@ func main() {
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "LazyCanvas",
-		Width:            1024,
-		Height:           768,
-		MinWidth:         768,
-		MinHeight:        540,
+		Width:            1200,
+		Height:           720,
+		MinWidth:         960,
+		MinHeight:        600,
+		StartState:       application.WindowStateMaximised,
 		BackgroundColour: application.NewRGB(10, 10, 10),
 		URL:              "/",
 	})
@@ -104,7 +105,16 @@ func main() {
 	watchCtx, cancelWatch := context.WithCancel(context.Background())
 	defer cancelWatch()
 
-	watcher := notify.NewWatcher(services.LoadCanvasClient, 30*time.Minute)
+	watcher := watcher.NewWatcher(
+		services.LoadCanvasClient,
+		time.Duration(configService.GetPollingInterval())*time.Minute,
+	)
+	watcher.OnUpdated = func(kind string) {
+		app.Event.Emit("canvas:data-updated", kind)
+	}
+	configService.OnPollingIntervalChange = func(minutes int) {
+		watcher.SetInterval(time.Duration(minutes) * time.Minute)
+	}
 	go watcher.Start(watchCtx)
 
 	if err := app.Run(); err != nil {

@@ -1,5 +1,7 @@
-// Package notify sends native desktop notifications using OS-provided tools.
-package notify
+// Package watcher polls Canvas LMS data in the background to keep the local
+// cache fresh, notifies listeners of updates, and sends native desktop
+// notifications for approaching deadlines using OS-provided tools.
+package watcher
 
 import (
 	"fmt"

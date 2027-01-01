@@ -18,15 +18,17 @@ import (
 // which contains a URL for the institution using the Canvas LMS service,
 // along with an access token for Canvas.
 type Config struct {
-	InstituteURL   string `json:"base_url"`
-	Token          string `json:"token,omitempty"`
-	MinimizeToTray bool   `json:"minimize_to_tray"`
+	InstituteURL           string `json:"base_url"`
+	Token                  string `json:"token,omitempty"`
+	MinimizeToTray         bool   `json:"minimize_to_tray"`
+	PollingIntervalMinutes int    `json:"polling_interval_minutes"`
 }
 
 const (
-	AppDir         = "lazycanvas"
-	ConfigFile     = "config.json"
-	DefaultBaseURL = "https://canvas.instructure.com/api/v1"
+	AppDir                = "lazycanvas"
+	ConfigFile            = "config.json"
+	DefaultBaseURL        = "https://canvas.instructure.com/api/v1"
+	DefaultPollingMinutes = 30
 )
 
 var ErrMissingConfig = errors.New("the configuration file does not exists in the current configuration directory")
@@ -64,6 +66,19 @@ func HasConfig() (bool, error) {
 	return true, nil
 }
 
+func NormalizePollingInterval(minutes int) int {
+	if minutes <= 0 {
+		return 0
+	}
+	if minutes < 10 {
+		return 10
+	}
+	if minutes > 60 {
+		return 60
+	}
+	return minutes
+}
+
 // Load gets the current user configuration, including institute URL and Canvas LMS access token.
 func Load() (*Config, error) {
 	cfgExists, err := HasConfig()
@@ -77,7 +92,9 @@ func Load() (*Config, error) {
 		return nil, ErrMissingConfig
 	}
 
-	var cfg Config
+	cfg := Config{
+		PollingIntervalMinutes: DefaultPollingMinutes,
+	}
 	cfgDir, err := appConfigDir()
 	if err != nil {
 		return nil, fmt.Errorf("error reading the app's configuration directory: %w", err)
@@ -101,6 +118,7 @@ func Load() (*Config, error) {
 	if strings.TrimSpace(cfg.Token) == "" {
 		return nil, errors.New("the token cannot be empty")
 	}
+	cfg.PollingIntervalMinutes = NormalizePollingInterval(cfg.PollingIntervalMinutes)
 	return &cfg, nil
 }
 
@@ -128,6 +146,7 @@ func (c *Config) Save() error {
 	}
 	c.InstituteURL = strings.TrimRight(strings.TrimSpace(c.InstituteURL), "/")
 	c.Token = strings.TrimSpace(c.Token)
+	c.PollingIntervalMinutes = NormalizePollingInterval(c.PollingIntervalMinutes)
 	tempCfgFile := filepath.Join(cfgDir, "config-temp.json")
 	data, err := json.Marshal(c)
 	if err != nil {

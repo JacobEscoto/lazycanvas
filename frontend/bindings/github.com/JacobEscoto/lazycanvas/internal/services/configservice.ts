@@ -22,6 +22,14 @@ export function GetMinimizeToTray(): $CancellablePromise<boolean> {
 }
 
 /**
+ * GetPollingInterval returns the configured background polling interval in minutes.
+ * Returns 0 when polling is disabled.
+ */
+export function GetPollingInterval(): $CancellablePromise<number> {
+    return $Call.ByID(1191800093);
+}
+
+/**
  * HasConfig reports whether a local configuration file already exists.
  */
 export function HasConfig(): $CancellablePromise<boolean> {
@@ -36,7 +44,8 @@ export function Load(): $CancellablePromise<config$0.Config | null> {
 }
 
 /**
- * Save validates and persists the Canvas LMS configuration locally.
+ * Save validates and persists the Canvas LMS configuration locally,
+ * preserving existing desktop preferences when a config file already exists.
  */
 export function Save(instituteURL: string, token: string): $CancellablePromise<void> {
     return $Call.ByID(1226325426, instituteURL, token);
@@ -47,4 +56,12 @@ export function Save(instituteURL: string, token: string): $CancellablePromise<v
  */
 export function SetMinimizeToTray(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(34432500, enabled);
+}
+
+/**
+ * SetPollingInterval validates and persists the background polling interval (in minutes).
+ * Passing 0 disables automatic polling.
+ */
+export function SetPollingInterval(minutes: number): $CancellablePromise<void> {
+    return $Call.ByID(3634869489, minutes);
 }
