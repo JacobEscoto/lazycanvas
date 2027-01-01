@@ -24,6 +24,7 @@ func main() {
 	configService := &services.ConfigService{}
 	modulesService := &services.ModulesService{}
 	exportService := &services.ExportService{}
+	updateService := &services.UpdateService{}
 
 	var minimizeToTray atomic.Bool
 	minimizeToTray.Store(configService.GetMinimizeToTray())
@@ -44,7 +45,7 @@ func main() {
 			application.NewService(&services.CacheService{}),
 			application.NewService(exportService),
 			application.NewService(&services.CalendarService{}),
-			application.NewService(&services.UpdateService{}),
+			application.NewService(updateService),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -56,6 +57,9 @@ func main() {
 
 	modulesService.OnProgress = func(p canvas.DownloadProgress) {
 		app.Event.Emit("modules:download-progress", p)
+	}
+	updateService.OnProgress = func(p services.UpdateProgress) {
+		app.Event.Emit("updater:download-progress", p)
 	}
 
 	modulesService.SelectDir = func() (string, error) {
