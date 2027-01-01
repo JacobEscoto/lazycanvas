@@ -1,8 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { BroomLinear, QuestionCircleLinear } from "@icons-d2/svelte";
+  import {
+    AltArrowDownLinear,
+    BroomLinear,
+    QuestionCircleLinear,
+  } from "@icons-d2/svelte";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import {
     CacheService,
     ConfigService,
@@ -24,12 +29,33 @@
   let clearingCache = $state(false);
   let minimizeToTray = $state(false);
   let savingTray = $state(false);
+  let pollingInterval = $state(30);
+  let savingPolling = $state(false);
+
+  const pollingOptions: { value: number; label: string }[] = [
+    { value: 0, label: "Off" },
+    { value: 10, label: "Every 10 min" },
+    { value: 15, label: "Every 15 min" },
+    { value: 30, label: "Every 30 min" },
+    { value: 60, label: "Every 60 min" },
+  ];
+
+  const pollingLabel = $derived(
+    pollingOptions.find((option) => option.value === pollingInterval)
+      ?.label ?? `Every ${pollingInterval} min`,
+  );
 
   onMount(async () => {
     try {
       minimizeToTray = await ConfigService.GetMinimizeToTray();
     } catch {
       // Ignore tray preference load errors.
+    }
+
+    try {
+      pollingInterval = await ConfigService.GetPollingInterval();
+    } catch {
+      // Ignore polling preference load errors.
     }
 
     if (!hasConfig) return;
@@ -78,6 +104,21 @@
       toast.error("Failed to save system tray preference.");
     } finally {
       savingTray = false;
+    }
+  }
+
+  async function setPollingInterval(value: string) {
+    const minutes = Number(value);
+    if (Number.isNaN(minutes) || minutes === pollingInterval) return;
+    savingPolling = true;
+    try {
+      await ConfigService.SetPollingInterval(minutes);
+      pollingInterval = minutes;
+      toast.success("Polling interval saved.");
+    } catch {
+      toast.error("Failed to save polling interval.");
+    } finally {
+      savingPolling = false;
     }
   }
 
@@ -220,6 +261,52 @@
         </span>
       </span>
     </label>
+
+    <div class="mt-5 flex max-w-xl items-center justify-between gap-3">
+      <span class="flex items-center gap-2 text-sm text-foreground">
+        <span>Background refresh</span>
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            class="inline-flex cursor-help text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+            aria-label="About background refresh"
+          >
+            <QuestionCircleLinear size={15} />
+          </Tooltip.Trigger>
+          <Tooltip.Content side="top">
+            Recommended: 15–30 min. Shorter intervals may hit Canvas rate
+            limits.
+          </Tooltip.Content>
+        </Tooltip.Root>
+      </span>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props: menuProps })}
+            <button
+              {...menuProps}
+              type="button"
+              disabled={savingPolling}
+              aria-label="Polling interval"
+              class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-border bg-input px-3.5 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <span>{pollingLabel}</span>
+              <AltArrowDownLinear size={14} aria-hidden="true" />
+            </button>
+          {/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="w-44">
+          <DropdownMenu.RadioGroup
+            value={String(pollingInterval)}
+            onValueChange={(value) => setPollingInterval(value)}
+          >
+            {#each pollingOptions as option (option.value)}
+              <DropdownMenu.RadioItem value={String(option.value)}>
+                {option.label}
+              </DropdownMenu.RadioItem>
+            {/each}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    </div>
   </section>
 
   {#if hasConfig}

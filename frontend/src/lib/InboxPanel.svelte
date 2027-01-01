@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { Events } from "@wailsio/runtime";
   import {
     ArrowRightLinear,
     BellLinear,
@@ -59,6 +60,18 @@
 
   onMount(() => {
     load();
+
+    // Background polling refreshed the cache; reload via cached getter only.
+    const off = Events.On("canvas:data-updated", (event: any) => {
+      const raw = event?.data;
+      const kind = Array.isArray(raw) ? raw[0] : raw;
+      if (kind === "inbox") {
+        void load();
+      }
+    });
+    return () => {
+      off?.();
+    };
   });
 
   async function handleRefresh() {

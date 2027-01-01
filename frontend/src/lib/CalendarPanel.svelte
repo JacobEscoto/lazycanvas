@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { Events } from "@wailsio/runtime";
   import {
     AltArrowDownLinear,
     ArrowLeftLinear,
@@ -316,6 +317,20 @@
   onMount(() => {
     load();
     loadNextActions();
+
+    // Background polling refreshed the cache; reload via cached getters only.
+    const off = Events.On("canvas:data-updated", (event: any) => {
+      const raw = event?.data;
+      const kind = Array.isArray(raw) ? raw[0] : raw;
+      if (kind === "calendar") {
+        void load();
+      } else if (kind === "next_actions") {
+        void loadNextActions();
+      }
+    });
+    return () => {
+      off?.();
+    };
   });
 
   // Fallback light-dismiss for engines without HTMLDialogElement closedby support.
