@@ -32,14 +32,25 @@ type Info struct {
 	UpdateAvailable bool      `json:"update_available"`
 	ReleaseURL      string    `json:"release_url"`
 	ReleaseNotes    string    `json:"release_notes,omitempty"`
+	AssetName       string    `json:"asset_name,omitempty"`
+	AssetURL        string    `json:"asset_url,omitempty"`
+	ChecksumURL     string    `json:"checksum_url,omitempty"`
+	CanAutoUpdate   string    `json:"can_auto_update"`
 	CheckedAt       time.Time `json:"checked_at"`
 	FromCache       bool      `json:"from_cache"`
 }
 
+type githubAsset struct {
+	Name               string `json:"name"`
+	BrowserDownloadURL string `json:"browser_download_url"`
+	Size               int64  `json:"size"`
+}
+
 type githubRelease struct {
-	TagName string `json:"tag_name"`
-	HTMLURL string `json:"html_url"`
-	Body    string `json:"body"`
+	TagName string        `json:"tag_name"`
+	HTMLURL string        `json:"html_url"`
+	Body    string        `json:"body"`
+	Assets  []githubAsset `json:"assets"`
 }
 
 // Check returns the latest release status, reusing the 24h local cache unless
@@ -54,6 +65,26 @@ func Check(ctx context.Context, forceRefresh bool) (*Info, error) {
 		}
 	}
 
+	rel, err := fetchLatestRelease(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	info := &Info{
+		CurrentVersion:  Version,
+		LatestVersion:   strings.TrimSpace(rel.TagName),
+		UpdateAvailable: isNewer(rel.TagName, Version),
+		ReleaseURL:      rel.HTMLURL,
+		ReleaseNotes:    strings.TrimSpace(rel.Body),
+		CheckedAt:       time.Now().UTC(),
+		FromCache:       false,
+	}
+
+	_ = writeCache(info)
+	return info, nil
+}
+
+func fetchLatestRelease(ctx context.Context) (*githubRelease, error) {
 	url := fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", defaultRepo)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -80,19 +111,7 @@ func Check(ctx context.Context, forceRefresh bool) (*Info, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
 		return nil, fmt.Errorf("failed to decode release response: %w", err)
 	}
-
-	info := &Info{
-		CurrentVersion:  Version,
-		LatestVersion:   strings.TrimSpace(rel.TagName),
-		UpdateAvailable: isNewer(rel.TagName, Version),
-		ReleaseURL:      rel.HTMLURL,
-		ReleaseNotes:    strings.TrimSpace(rel.Body),
-		CheckedAt:       time.Now().UTC(),
-		FromCache:       false,
-	}
-
-	_ = writeCache(info)
-	return info, nil
+	return &rel, nil
 }
 
 // isNewer reports whether latest is strictly greater than current using major.minor.patch.
