@@ -8,11 +8,12 @@ LazyCanvas is a lightweight, student-focused Canvas LMS client built with **Go**
 - **Course Files & Batch Downloads:** Browse downloadable files grouped by module and download selected files in parallel, optionally organized into module subfolders.
 - **Grade Exports (`.xlsx`):** Export course assignments, statuses, scores, and spreadsheet formulas to Excel from either the CLI or desktop app.
 - **Unified Inbox:** Combines Canvas activity stream notifications (graded submissions, announcements, messages, discussions) and upcoming events, with unread-first filtering (`all`, `upcoming`, `graded`, `announcements`).
-- **Calendar:** View upcoming assignments and events chronologically in the desktop Calendar view or with `lzc calendar`, with an optional day range.
+- **Calendar & Next Actions:** Switch between Day, Week, and Month views in the desktop Calendar alongside a prioritized Next Actions queue (scoring pending and missing work by due date and points), or query it from the terminal with `lzc next` and `lzc calendar`.
 - **Local JSON Cache:** File-based cache with TTL expiration and stale fallback so repeated views stay fast while `--refresh` and GUI refresh buttons pull fresh data.
 - **Scriptable CLI & Shell Completion:** Supports `--json` and `--refresh` across commands, plus dynamic shell completion (`bash`, `zsh`, `fish`, `powershell`) backed by the local cache.
 - **Desktop Settings & External Links:** Manage Canvas credentials and cache from the Settings panel, and open Canvas URLs directly in your default system browser. 
-- **Update Checks:** Check GitHub Releases for newer LazyCanvas versions from the desktop on startup and with `lzc update`.
+- **Auto-Updates:** Verify and install newer GitHub Releases with SHA-256 checksum validation directly from `lzc update` (use `--check` to check only) or from the desktop app on Linux AppImage builds.
+
 ## Getting Started
 
 Requirements: Go, Node.js and pnpm, Wails v3 CLI, and a Canvas LMS instance URL and personal Access Token.
@@ -71,6 +72,9 @@ lzc cache clear
 # Global flags (available across commands)
 lzc courses list --json
 lzc courses list --refresh
+
+# Prioritized next actions and calendar
+lzc next --days 7 --limit 5
 ```
 
 ### Shell Completion
