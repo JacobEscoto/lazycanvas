@@ -40,12 +40,22 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=dev" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build lzc
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: 0
-        run: go build -trimpath -ldflags="-s -w -X github.com/JacobEscoto/lazycanvas/internal/updater.Version=${GITHUB_REF_NAME}" -o dist/${{ matrix.bin }} ./cli
+        run: go build -trimpath -ldflags="-s -w -X github.com/JacobEscoto/lazycanvas/internal/updater.Version=${{ steps.version.outputs.version }}" -o dist/${{ matrix.bin }} ./cli
 
       - name: Package binary
         shell: bash
@@ -150,17 +160,17 @@ jobs:
 
       - name: Package Linux app
         if: runner.os == 'Linux'
-        run: wails3 task package APP_VERSION="${GITHUB_REF_NAME}"
+        run: wails3 task package APP_VERSION="${{ steps.version.outputs.version }}"
 
       - name: Package Windows app
         if: runner.os == 'Windows'
         shell: bash
-        run: wails3 task package APP_VERSION="${GITHUB_REF_NAME}"
+        run: wails3 task package APP_VERSION="${{ steps.version.outputs.version }}"
 
       - name: Package macOS app
         if: runner.os == 'macOS'
         run: |
-          wails3 task darwin:package:universal APP_VERSION="${GITHUB_REF_NAME}"
+          wails3 task darwin:package:universal APP_VERSION="${{ steps.version.outputs.version }}"
           wails3 task darwin:create:dmg
 
       - name: Stage release artifacts

@@ -7,6 +7,7 @@ import (
 	"github.com/JacobEscoto/lazycanvas/internal/cache"
 	"github.com/JacobEscoto/lazycanvas/internal/canvas"
 	"github.com/JacobEscoto/lazycanvas/internal/config"
+	"github.com/JacobEscoto/lazycanvas/internal/updater"
 	"github.com/spf13/cobra"
 )
 
@@ -15,7 +16,7 @@ var rootCmd = &cobra.Command{
 	Short: "LazyCanvas is a fast CLI for organizing your studies with Canvas LMS.",
 	Long: `LazyCanvas helps you get organized and boost your productivity in your studies using Canvas LMS.
 Manage your local configuration, inspect active courses, and track upcoming assignments without leaving your shell.`,
-	Version:      "0.2.0",
+	Version:      updater.Version,
 	SilenceUsage: true,
 }
 
