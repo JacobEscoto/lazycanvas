@@ -5,7 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+
+	"github.com/zalando/go-keyring"
 )
 
 func isolateConfigDir(t *testing.T) string {
@@ -16,6 +19,8 @@ func isolateConfigDir(t *testing.T) string {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
+	t.Setenv(EnvTokenKey, "")
+	keyring.MockInit()
 	return dir
 }
 
@@ -35,21 +40,30 @@ func TestHasConfigAndLoadMissing(t *testing.T) {
 	}
 }
 
-// TestSaveAndLoadRoundTrip ensures valid configurations persist and reload cleanly.
+// TestSaveAndLoadRoundTrip ensures valid configurations persist and reload cleanly via keyring.
 func TestSaveAndLoadRoundTrip(t *testing.T) {
 	isolateConfigDir(t)
 
 	want := Config{
-		InstituteURL: "https://educationhn.instructure.com",
-		Token:        "secret-test-token",
+		InstituteURL:   "https://educationhn.instructure.com",
+		Token:          "secret-test-token",
+		MinimizeToTray: false,
 	}
 	if err := want.Save(); err != nil {
 		t.Fatalf("Save failed: %v", err)
 	}
 
-	exists, err := HasConfig()
-	if err != nil || !exists {
-		t.Fatalf("expected HasConfig=true after Save (exists=%v, err=%v)", exists, err)
+	// Token must not be stored in plaintext inside config.json when keyring is available.
+	cfgDir, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatalf("UserConfigDir failed: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(cfgDir, AppDir, ConfigFile))
+	if err != nil {
+		t.Fatalf("ReadFile failed: %v", err)
+	}
+	if strings.Contains(string(raw), want.Token) {
+		t.Fatalf("expected token to be omitted from config.json, got %s", string(raw))
 	}
 
 	got, err := Load()
@@ -57,8 +71,33 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 		t.Fatalf("Load failed: %v", err)
 	}
 
-	if got.InstituteURL != want.InstituteURL || got.Token != want.Token {
-		t.Fatalf("got %+v, want %+v", got, want)
+	if got.InstituteURL != want.InstituteURL ||
+		got.Token != want.Token ||
+		got.MinimizeToTray != want.MinimizeToTray ||
+		got.TokenStorage != "keyring" {
+		t.Fatalf("got %+v, want %+v (storage=keyring)", got, want)
+	}
+}
+
+// TestSaveFallbackWhenKeyringUnavailable verifies config.json fallback when keyring fails.
+func TestSaveFallbackWhenKeyringUnavailable(t *testing.T) {
+	isolateConfigDir(t)
+	keyring.MockInitWithError(errors.New("secret service unavailable"))
+
+	want := Config{
+		InstituteURL: "https://educationhn.instructure.com",
+		Token:        "fallback-token",
+	}
+	if err := want.Save(); err != nil {
+		t.Fatalf("Save fallback failed: %v", err)
+	}
+
+	got, err := Load()
+	if err != nil {
+		t.Fatalf("Load fallback failed: %v", err)
+	}
+	if got.Token != want.Token || got.TokenStorage != "file" {
+		t.Fatalf("got token=%q storage=%q, want token=%q storage=file", got.Token, got.TokenStorage, want.Token)
 	}
 }
 

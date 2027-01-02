@@ -12,16 +12,20 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/zalando/go-keyring"
 )
 
-// Config represents the app's configuration file,
-// which contains a URL for the institution using the Canvas LMS service,
-// along with an access token for Canvas.
+// Config represents the app's configuration, containing the Canvas LMS base URL,
+// access token, and desktop preferences. When the OS keyring is available, Token
+// is kept out of config.json and persisted in the keyring instead.
 type Config struct {
 	InstituteURL           string `json:"base_url"`
 	Token                  string `json:"token,omitempty"`
 	MinimizeToTray         bool   `json:"minimize_to_tray"`
 	PollingIntervalMinutes int    `json:"polling_interval_minutes"`
+	// TokenStorage reports where Token was loaded from or saved to ("keyring", "file", or "env").
+	TokenStorage string `json:"-"`
 }
 
 const (
@@ -29,6 +33,10 @@ const (
 	ConfigFile            = "config.json"
 	DefaultBaseURL        = "https://canvas.instructure.com/api/v1"
 	DefaultPollingMinutes = 30
+	EnvTokenKey           = "LAZYCANVAS_TOKEN"
+
+	keyringService = "lazycanvas"
+	keyringUser    = "canvas_token"
 )
 
 var ErrMissingConfig = errors.New("the configuration file does not exists in the current configuration directory")
@@ -80,6 +88,7 @@ func NormalizePollingInterval(minutes int) int {
 }
 
 // Load gets the current user configuration, including institute URL and Canvas LMS access token.
+// Token resolution order: LAZYCANVAS_TOKEN env var -> OS keyring -> legacy config.json (auto-migrated).
 func Load() (*Config, error) {
 	cfgExists, err := HasConfig()
 	if err != nil {
@@ -104,17 +113,39 @@ func Load() (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("error reading the configuration file: %w", err)
 	}
-	err = json.Unmarshal(data, &cfg)
-	if err != nil {
+	if err := json.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("error unmarshalling JSON: %w", err)
 	}
 	if strings.TrimSpace(cfg.InstituteURL) == "" {
 		return nil, errors.New("the institute's URL cannot be empty")
 	}
-	// checks if the URL is valid
 	if !isValidURL(cfg.InstituteURL) {
 		return nil, errors.New("the institute's URL must be valid")
 	}
+
+	fileToken := strings.TrimSpace(cfg.Token)
+
+	if envToken := strings.TrimSpace(os.Getenv(EnvTokenKey)); envToken != "" {
+		cfg.Token = envToken
+		cfg.TokenStorage = "env"
+	} else if krToken, krErr := keyring.Get(keyringService, keyringUser); krErr == nil && strings.TrimSpace(krToken) != "" {
+		cfg.Token = strings.TrimSpace(krToken)
+		cfg.TokenStorage = "keyring"
+		// Scrub leftover plaintext token from config.json if present.
+		if fileToken != "" {
+			_ = writeConfigFile(cfg, false)
+		}
+	} else if fileToken != "" {
+		cfg.Token = fileToken
+		// Attempt transparent migration from legacy config.json into the OS keyring.
+		if setErr := keyring.Set(keyringService, keyringUser, fileToken); setErr == nil {
+			cfg.TokenStorage = "keyring"
+			_ = writeConfigFile(cfg, false)
+		} else {
+			cfg.TokenStorage = "file"
+		}
+	}
+
 	if strings.TrimSpace(cfg.Token) == "" {
 		return nil, errors.New("the token cannot be empty")
 	}
@@ -122,7 +153,8 @@ func Load() (*Config, error) {
 	return &cfg, nil
 }
 
-// Save saves the file to disk in the configuration directory specified by the application.
+// Save persists the configuration to disk. It stores Token in the OS keyring
+// whenever available and falls back to config.json (0600) if no keyring service exists.
 func (c *Config) Save() error {
 	if c == nil {
 		return errors.New("the configuration cannot be empty or null")
@@ -136,24 +168,40 @@ func (c *Config) Save() error {
 	if strings.TrimSpace(c.Token) == "" {
 		return errors.New("the access token cannot be empty")
 	}
-	err := scaffold()
-	if err != nil {
+	if err := scaffold(); err != nil {
 		return fmt.Errorf("error while saving the configuration file: %w", err)
 	}
+
+	c.InstituteURL = strings.TrimRight(strings.TrimSpace(c.InstituteURL), "/")
+	c.Token = strings.TrimSpace(c.Token)
+	c.PollingIntervalMinutes = NormalizePollingInterval(c.PollingIntervalMinutes)
+
+	includeTokenInFile := false
+	if err := keyring.Set(keyringService, keyringUser, c.Token); err == nil {
+		c.TokenStorage = "keyring"
+	} else {
+		includeTokenInFile = true
+		c.TokenStorage = "file"
+	}
+
+	return writeConfigFile(*c, includeTokenInFile)
+}
+
+func writeConfigFile(cfg Config, includeToken bool) error {
 	cfgDir, err := appConfigDir()
 	if err != nil {
 		return fmt.Errorf("error while getting the configuration directory: %w", err)
 	}
-	c.InstituteURL = strings.TrimRight(strings.TrimSpace(c.InstituteURL), "/")
-	c.Token = strings.TrimSpace(c.Token)
-	c.PollingIntervalMinutes = NormalizePollingInterval(c.PollingIntervalMinutes)
+	diskCfg := cfg
+	if !includeToken {
+		diskCfg.Token = ""
+	}
 	tempCfgFile := filepath.Join(cfgDir, "config-temp.json")
-	data, err := json.Marshal(c)
+	data, err := json.Marshal(diskCfg)
 	if err != nil {
 		return fmt.Errorf("error marshalling JSON: %w", err)
 	}
-	writeErr := os.WriteFile(tempCfgFile, data, 0o600)
-	if writeErr != nil {
+	if writeErr := os.WriteFile(tempCfgFile, data, 0o600); writeErr != nil {
 		return fmt.Errorf("error writing the data to the file: %w", writeErr)
 	}
 
@@ -170,7 +218,7 @@ func (c *Config) Save() error {
 	}
 	if renameErr := os.Rename(tempCfgFile, finalCfgFile); renameErr != nil {
 		if removeErr := os.Remove(tempCfgFile); removeErr != nil {
-			return fmt.Errorf("error saving the configuration file: %w", errors.Join(renameErr, err))
+			return fmt.Errorf("error saving the configuration file: %w", errors.Join(renameErr, removeErr))
 		}
 		return fmt.Errorf("error saving the configuration file: %w", renameErr)
 	}

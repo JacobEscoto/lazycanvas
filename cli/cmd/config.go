@@ -27,16 +27,21 @@ var checkCmd = &cobra.Command{
 		if err := requireConfig(); err != nil {
 			return err
 		}
-		if _, err := config.Load(); err != nil {
+		cfg, err := config.Load()
+		if err != nil {
 			return err
 		}
 		if wantsJSON(cmd) {
 			return printing.JSON(cmd.OutOrStdout(), map[string]any{
-				"valid":   true,
-				"message": "Configuration is valid.",
+				"valid":         true,
+				"message":       "Configuration is valid.",
+				"token_storage": cfg.TokenStorage,
 			})
 		}
-		return printing.InfoMessage(cmd.OutOrStdout(), "Verification complete. Configuration is valid.")
+		return printing.InfoMessage(
+			cmd.OutOrStdout(),
+			fmt.Sprintf("Verification complete. Configuration is valid (token storage: %s).", cfg.TokenStorage),
+		)
 	},
 }
 
