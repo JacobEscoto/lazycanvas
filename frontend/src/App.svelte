@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { Events } from "@wailsio/runtime";
   import { ArrowLeftLinear } from "@icons-d2/svelte";
   import RefreshButton from "./lib/RefreshButton.svelte";
   import {
@@ -59,6 +60,30 @@
   async function refreshCurrentView() {
     await refreshAction?.run();
   }
+
+  const NAV_SECTIONS: NavSection[] = [
+    "inbox",
+    "calendar",
+    "courses",
+    "settings",
+  ];
+
+  onMount(() => {
+    const offNav = Events.On("ui:navigate", (ev: any) => {
+      const raw = ev?.data;
+      const view = Array.isArray(raw) ? raw[0] : raw;
+      if (
+        typeof view === "string" &&
+        NAV_SECTIONS.includes(view as NavSection)
+      ) {
+        openSection(view as NavSection);
+      }
+    });
+
+    return () => {
+      offNav?.();
+    };
+  });
 
   onMount(async () => {
     try {

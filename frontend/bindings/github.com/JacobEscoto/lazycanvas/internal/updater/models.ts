@@ -6,6 +6,7 @@ export interface ApplyResult {
     "new_version": string;
     "target_path": string;
     "restart_required": boolean;
+    "installer_launched": boolean;
 }
 
 /**

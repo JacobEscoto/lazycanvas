@@ -80,11 +80,18 @@
     downloadPercent = 0;
     try {
       const res = await UpdateService.ApplyUpdate();
-      updateReady = true;
-      toast.success(
-        `Updated to ${res?.new_version ?? updateInfo?.latest_version}. Restart LazyCanvas to apply.`,
-        0,
-      );
+      if (res?.installer_launched) {
+        toast.success(
+          `Launching ${res.new_version} installer. LazyCanvas will close shortly.`,
+          0,
+        );
+      } else {
+        updateReady = true;
+        toast.success(
+          `Updated to ${res?.new_version ?? updateInfo?.latest_version}. Restart LazyCanvas to apply.`,
+          0,
+        );
+      }
     } catch (err) {
       toast.error(formatError(err, "Failed to install update."));
     } finally {

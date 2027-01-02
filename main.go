@@ -104,8 +104,6 @@ func main() {
 		}
 	})
 
-	setupSystemTray(app, window, trayIcon)
-
 	watchCtx, cancelWatch := context.WithCancel(context.Background())
 	defer cancelWatch()
 
@@ -113,6 +111,11 @@ func main() {
 		services.LoadCanvasClient,
 		time.Duration(configService.GetPollingInterval())*time.Minute,
 	)
+
+	_ = setupSystemTray(app, window, trayIcon, func() {
+		go watcher.CheckNow(watchCtx)
+	})
+
 	watcher.OnUpdated = func(kind string) {
 		app.Event.Emit("canvas:data-updated", kind)
 	}
@@ -126,7 +129,12 @@ func main() {
 	}
 }
 
-func setupSystemTray(app *application.App, window *application.WebviewWindow, icon []byte) {
+func setupSystemTray(
+	app *application.App,
+	window *application.WebviewWindow,
+	icon []byte,
+	onRefresh func(),
+) *application.SystemTray {
 	tray := app.SystemTray.New()
 
 	if len(icon) > 0 {
@@ -135,16 +143,36 @@ func setupSystemTray(app *application.App, window *application.WebviewWindow, ic
 
 	tray.SetTooltip("LazyCanvas")
 
+	showWindow := func() {
+		window.Show()
+		window.Focus()
+	}
+
+	navigateTo := func(view string) {
+		showWindow()
+		app.Event.Emit("ui:navigate", view)
+	}
+
 	menu := app.NewMenu()
 
 	menu.Add("Show LazyCanvas").OnClick(func(ctx *application.Context) {
-		window.Show()
-
-		window.Focus()
+		showWindow()
 	})
 
 	menu.Add("Hide to Tray").OnClick(func(ctx *application.Context) {
 		window.Hide()
+	})
+
+	menu.AddSeparator()
+
+	menu.Add("Inbox").OnClick(func(ctx *application.Context) {
+		navigateTo("inbox")
+	})
+
+	menu.Add("Refresh now").OnClick(func(ctx *application.Context) {
+		if onRefresh != nil {
+			onRefresh()
+		}
 	})
 
 	menu.AddSeparator()
@@ -159,11 +187,9 @@ func setupSystemTray(app *application.App, window *application.WebviewWindow, ic
 		if window.IsVisible() {
 			window.Hide()
 		} else {
-
-			window.Show()
-
-			window.Focus()
-
+			showWindow()
 		}
 	})
+
+	return tray
 }
