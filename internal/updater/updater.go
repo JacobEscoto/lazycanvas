@@ -35,7 +35,7 @@ type Info struct {
 	AssetName       string    `json:"asset_name,omitempty"`
 	AssetURL        string    `json:"asset_url,omitempty"`
 	ChecksumURL     string    `json:"checksum_url,omitempty"`
-	CanAutoUpdate   string    `json:"can_auto_update"`
+	CanAutoUpdate   bool      `json:"can_auto_update"`
 	CheckedAt       time.Time `json:"checked_at"`
 	FromCache       bool      `json:"from_cache"`
 }
@@ -78,6 +78,10 @@ func Check(ctx context.Context, forceRefresh bool) (*Info, error) {
 		ReleaseNotes:    strings.TrimSpace(rel.Body),
 		CheckedAt:       time.Now().UTC(),
 		FromCache:       false,
+	}
+
+	if info.UpdateAvailable {
+		populateDesktopAssets(info, rel)
 	}
 
 	_ = writeCache(info)
@@ -195,4 +199,23 @@ func writeCache(info *Info) error {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+func populateDesktopAssets(info *Info, rel *githubRelease) {
+	wantAsset, ok := expectedAssetName(TargetDesktop, rel.TagName)
+	if !ok {
+		return
+	}
+
+	for _, a := range rel.Assets {
+		switch a.Name {
+		case wantAsset:
+			info.AssetName = a.Name
+			info.AssetURL = a.BrowserDownloadURL
+		case "SHA256SUMS":
+			info.ChecksumURL = a.BrowserDownloadURL
+		}
+	}
+
+	info.CanAutoUpdate = info.AssetURL != "" && info.ChecksumURL != ""
 }

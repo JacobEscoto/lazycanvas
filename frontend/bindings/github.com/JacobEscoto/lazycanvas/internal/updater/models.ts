@@ -21,7 +21,7 @@ export interface Info {
     "asset_name"?: string;
     "asset_url"?: string;
     "checksum_url"?: string;
-    "can_auto_update": string;
+    "can_auto_update": boolean;
     "checked_at": string;
     "from_cache": boolean;
 }
