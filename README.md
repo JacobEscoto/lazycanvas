@@ -11,8 +11,8 @@ LazyCanvas is a lightweight, student-focused Canvas LMS client built with **Go**
 - **Calendar & Next Actions:** Switch between Day, Week, and Month views in the desktop Calendar alongside a prioritized Next Actions queue (scoring pending and missing work by due date and points), or query it from the terminal with `lzc next` and `lzc calendar`.
 - **Local JSON Cache:** File-based cache with TTL expiration and stale fallback so repeated views stay fast while `--refresh` and GUI refresh buttons pull fresh data.
 - **Scriptable CLI & Shell Completion:** Supports `--json` and `--refresh` across commands, plus dynamic shell completion (`bash`, `zsh`, `fish`, `powershell`) backed by the local cache.
-- **Desktop Settings & External Links:** Manage Canvas credentials and cache from the Settings panel, and open Canvas URLs directly in your default system browser. 
-- **Auto-Updates:** Verify and install newer GitHub Releases with SHA-256 checksum validation directly from `lzc update` (use `--check` to check only) or from the desktop app on Linux AppImage builds.
+- **Background Sync & System Tray:** Configurable background polling keeps the local cache fresh with native OS notifications for approaching deadlines, plus minimize-to-tray and quick actions.
+- **Auto-Updates:** Verify and install newer GitHub Releases with SHA-256 checksum validation directly from `lzc update` (use `--check` to check only) or from the desktop app on Linux AppImage and Windows installer builds.
 
 ## Getting Started
 
@@ -33,13 +33,6 @@ go build -o ./bin/lzc ./cli
 ```bash
 wails3 dev
 ```
-
-### Full Build
-```bash
-make build
-```
-
-`make build` builds the CLI and desktop app serially by design. Do not run both build phases concurrently.
 
 ## CLI Usage
 
