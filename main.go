@@ -62,6 +62,10 @@ func main() {
 		app.Event.Emit("updater:download-progress", p)
 	}
 
+	updateService.OnQuit = func() {
+		app.Quit()
+	}
+
 	modulesService.SelectDir = func() (string, error) {
 		dialog := app.Dialog.OpenFile()
 		dialog.SetTitle("Select download folder")

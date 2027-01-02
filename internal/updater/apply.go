@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -32,10 +33,11 @@ const (
 )
 
 type ApplyResult struct {
-	PreviousVersion string `json:"previous_version"`
-	NewVersion      string `json:"new_version"`
-	TargetPath      string `json:"target_path"`
-	RestartRequired bool   `json:"restart_required"`
+	PreviousVersion   string `json:"previous_version"`
+	NewVersion        string `json:"new_version"`
+	TargetPath        string `json:"target_path"`
+	RestartRequired   bool   `json:"restart_required"`
+	InstallerLaunched bool   `json:"installer_launched"`
 }
 
 type ProgressFunc func(downloaded, size int64)
@@ -59,6 +61,9 @@ func expectedAssetName(kind TargetKind, version string) (string, bool) {
 	case TargetDesktop:
 		if runtime.GOOS == "linux" && runtime.GOARCH == "amd64" && os.Getenv("APPIMAGE") != "" {
 			return fmt.Sprintf("lazycanvas-%s-linux-x86_64.AppImage", v), true
+		}
+		if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
+			return fmt.Sprintf("lazycanvas-%s-windows-amd64-installer.exe", v), true
 		}
 		return "", false
 	default:
@@ -88,10 +93,13 @@ func resolveAssets(rel *githubRelease, kind TargetKind) (asset *githubAsset, che
 
 func resolveTargetPath(kind TargetKind) (string, error) {
 	if kind == TargetDesktop {
+		if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
+			return "", nil
+		}
 		if appImage := os.Getenv("APPIMAGE"); appImage != "" {
 			return appImage, nil
 		}
-		return "", errors.New("desktop auto-update is only supported for AppImage builds")
+		return "", errors.New("desktop auto-update is only supported for Linux AppImage and Windows installer builds")
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -167,6 +175,31 @@ func Apply(ctx context.Context, kind TargetKind, onProgress ProgressFunc) (*Appl
 	}
 
 	targetDir := filepath.Dir(targetPath)
+
+	if kind == TargetDesktop && runtime.GOOS == "windows" {
+		installerPath, err := downloadWindowsInstaller(ctx, asset.BrowserDownloadURL, expectedHash, asset.Name, onProgress)
+		if err != nil {
+			return nil, err
+		}
+
+		cmd := exec.Command(installerPath, "/S")
+		if err := cmd.Start(); err != nil {
+			_ = os.Remove(installerPath)
+			return nil, fmt.Errorf("failed to launch installer: %w", err)
+		}
+		_ = cmd.Process.Release()
+
+		if p, err := cachePath(); err == nil {
+			_ = os.Remove(p)
+		}
+		return &ApplyResult{
+			PreviousVersion:   Version,
+			NewVersion:        strings.TrimSpace(rel.TagName),
+			TargetPath:        installerPath,
+			RestartRequired:   false,
+			InstallerLaunched: true,
+		}, nil
+	}
 	downloadTmp, err := os.CreateTemp(targetDir, ".lazycanvas-dl-*")
 	if err != nil {
 		return nil, fmt.Errorf("failed to create temp file in %s: %w", targetDir, err)
@@ -333,4 +366,28 @@ func extractCLIBinary(archivePath, targetDir, assetName, binName string) (string
 	}
 	cleanup()
 	return "", fmt.Errorf("%s not found in %s", binName, assetName)
+}
+
+func downloadWindowsInstaller(
+	ctx context.Context,
+	url, expectedHash, assetName string,
+	onProgress ProgressFunc,
+) (string, error) {
+	tmp, err := os.CreateTemp("", "lazycanvas-update-*.exe")
+	if err != nil {
+		return "", fmt.Errorf("failed to create temp installer: %w", err)
+	}
+	installerPath := tmp.Name()
+
+	actualHash, err := downloadWithSHA256(ctx, url, tmp, onProgress)
+	_ = tmp.Close()
+	if err != nil {
+		_ = os.Remove(installerPath)
+		return "", err
+	}
+	if actualHash != expectedHash {
+		_ = os.Remove(installerPath)
+		return "", fmt.Errorf("checksum mismatch for %s (got %s, want %s)", assetName, actualHash, expectedHash)
+	}
+	return installerPath, nil
 }

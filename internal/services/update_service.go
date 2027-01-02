@@ -18,6 +18,7 @@ type UpdateProgress struct {
 // UpdateService exposes release update checks and self-updates to Wails.
 type UpdateService struct {
 	OnProgress func(UpdateProgress)
+	OnQuit     func()
 }
 
 // GetCurrentVersion returns the compiled version string.
@@ -67,5 +68,12 @@ func (s *UpdateService) ApplyUpdate() (*updater.ApplyResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to apply update: %w", err)
 	}
+	if result.InstallerLaunched && s.OnQuit != nil {
+		go func() {
+			time.Sleep(1500 * time.Millisecond)
+			s.OnQuit()
+		}()
+	}
+
 	return result, nil
 }
