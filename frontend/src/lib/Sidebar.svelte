@@ -9,8 +9,11 @@
     // PaletteLinear,
   } from "@icons-d2/svelte";
   import AppIcon from "./AppIcon.svelte";
+  import { getLocale, translations } from "./i18n/index.svelte.ts";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
+
+  const tr = $derived(translations[getLocale()]);
 
   export type SettingsSection = "general" | "appearance" | "about";
 
@@ -42,20 +45,22 @@
     onNavigate?.("settings", sub);
   }
 
-  const sections: {
-    id: "inbox" | "calendar" | "courses";
-    label: string;
-    icon: any;
-  }[] = [
-    { id: "inbox", label: "Inbox", icon: InboxLinear },
-    { id: "courses", label: "Courses", icon: NotebookLinear },
-    { id: "calendar", label: "Calendar", icon: CalendarLinear },
-  ];
+  const sections = $derived<
+    {
+      id: "inbox" | "calendar" | "courses";
+      label: string;
+      icon: any;
+    }[]
+  >([
+    { id: "inbox", label: tr.sidebar.inbox, icon: InboxLinear },
+    { id: "courses", label: tr.sidebar.courses, icon: NotebookLinear },
+    { id: "calendar", label: tr.sidebar.calendar, icon: CalendarLinear },
+  ]);
 </script>
 
 <nav
   class={collapsed ? "sidebar collapsed" : "sidebar"}
-  aria-label="Main navigation"
+  aria-label={tr.sidebar.mainNavigation}
 >
   <div class="brand">
     <div class="brand-group">
@@ -63,8 +68,10 @@
         class="brand-mark"
         type="button"
         onclick={onToggle}
-        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        title={collapsed ? tr.sidebar.expandSidebar : tr.sidebar.collapseSidebar}
+        aria-label={collapsed
+          ? tr.sidebar.expandSidebar
+          : tr.sidebar.collapseSidebar}
       >
         <AppIcon size={24} />
       </button>
@@ -77,8 +84,8 @@
         class="toggle"
         type="button"
         onclick={onToggle}
-        title="Collapse sidebar"
-        aria-label="Collapse sidebar"
+        title={tr.sidebar.collapseSidebar}
+        aria-label={tr.sidebar.collapseSidebar}
       >
         <PanelLeftCloseLinear size={18} />
       </button>
@@ -128,14 +135,14 @@
                     ? 'active'
                     : ''}"
                   type="button"
-                  aria-label="Settings"
+                  aria-label={tr.sidebar.settings}
                   aria-pressed={active === "settings"}
                 >
                   <span class="nav-icon">
                     <SettingsLinear size={18} />
                   </span>
                   {#if !collapsed}
-                    <span class="nav-label">Settings</span>
+                    <span class="nav-label">{tr.sidebar.settings}</span>
                   {/if}
                   {#if needsConfig}
                     <span class="needs-config-dot" aria-hidden="true"></span>
@@ -144,7 +151,7 @@
               {/snippet}
             </Tooltip.Trigger>
             <Tooltip.Content side="right">
-              {needsConfig ? "Settings · Canvas setup required" : "Settings"}
+              {needsConfig ? tr.sidebar.settingsSetupRequired : tr.sidebar.settings}
             </Tooltip.Content>
           </Tooltip.Root>
         {/snippet}
@@ -158,16 +165,16 @@
       >
         <DropdownMenu.Item onclick={() => openSettings("general")}>
           <SettingsLinear size={16} />
-          <span>General</span>
+          <span>{tr.sidebar.general}</span>
         </DropdownMenu.Item>
         <!-- <DropdownMenu.Item onclick={() => openSettings("appearance")}>
           <PaletteLinear size={16} />
-          <span>Appearance</span>
+          <span>{tr.sidebar.appearance}</span>
         </DropdownMenu.Item> -->
         <DropdownMenu.Separator />
         <DropdownMenu.Item onclick={() => openSettings("about")}>
           <InfoCircleLinear size={16} />
-          <span>About</span>
+          <span>{tr.sidebar.about}</span>
         </DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu.Root>

@@ -18,6 +18,13 @@
   import { InboxService } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
   import type { InboxItem } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import {
+    getLocale,
+    interpolate,
+    translations,
+  } from "./i18n/index.svelte.ts";
+
+  const tr = $derived(translations[getLocale()]);
 
   type Filter = "all" | "upcoming" | "graded" | "announcements";
 
@@ -52,7 +59,7 @@
       upcomingItems = inboxItems.filter(isUpcomingItem);
     } catch (err) {
       loadFailed = true;
-      toast.error(formatError(err, "Failed to load inbox"));
+      toast.error(formatError(err, tr.inbox.loadFailed));
     } finally {
       loading = false;
     }
@@ -91,7 +98,7 @@
       }
       loadFailed = false;
     } catch (err) {
-      toast.error(formatError(err, "Failed to refresh inbox"));
+      toast.error(formatError(err, tr.inbox.refreshFailed));
     } finally {
       refreshing = false;
     }
@@ -100,7 +107,7 @@
   function formatTime(ts: string | null | undefined): string {
     if (!ts) return "";
     try {
-      return new Date(ts).toLocaleString(undefined, {
+      return new Date(ts).toLocaleString(getLocale(), {
         dateStyle: "medium",
         timeStyle: "short",
       });
@@ -169,27 +176,27 @@
       case "announcement":
         return {
           color: "#60a5fa",
-          label: "Announcement",
+          label: tr.inbox.typeAnnouncement,
           icon: HashtagChatLinear,
         };
       case "graded":
       case "submission":
         return {
           color: "#4ade80",
-          label: "Grade",
+          label: tr.inbox.typeGrade,
           icon: DocumentAddLinear,
         };
       case "message":
       case "conversation":
         return {
           color: "#c084fc",
-          label: "Message",
+          label: tr.inbox.typeMessage,
           icon: Dialog2Linear,
         };
       case "discussion":
         return {
           color: "#c084fc",
-          label: "Discussion",
+          label: tr.inbox.typeDiscussion,
           icon: Dialog2Linear,
         };
       case "upcoming":
@@ -197,7 +204,7 @@
       case "assignment":
         return {
           color: "#fbbf24",
-          label: "Upcoming",
+          label: tr.inbox.typeUpcoming,
           icon: CalendarLinear,
         };
       default: {
@@ -206,7 +213,7 @@
           .replace(/\b\w/g, (c) => c.toUpperCase());
         return {
           color: "#94a3b8",
-          label: readable || "Update",
+          label: readable || tr.inbox.typeUpdate,
           icon: BellLinear,
         };
       }
@@ -220,23 +227,23 @@
     switch (activeFilter) {
       case "upcoming":
         return {
-          title: "Nothing scheduled",
-          subtitle: "No upcoming events right now. Enjoy the calm.",
+          title: tr.inbox.emptyUpcomingTitle,
+          subtitle: tr.inbox.emptyUpcomingSubtitle,
         };
       case "graded":
         return {
-          title: "Nothing graded yet",
-          subtitle: "Graded work and feedback will appear here.",
+          title: tr.inbox.emptyGradedTitle,
+          subtitle: tr.inbox.emptyGradedSubtitle,
         };
       case "announcements":
         return {
-          title: "No announcements",
-          subtitle: "Course announcements will appear here.",
+          title: tr.inbox.emptyAnnouncementsTitle,
+          subtitle: tr.inbox.emptyAnnouncementsSubtitle,
         };
       default:
         return {
-          title: "Nothing here yet",
-          subtitle: "Your Canvas updates and messages will appear here.",
+          title: tr.inbox.emptyDefaultTitle,
+          subtitle: tr.inbox.emptyDefaultSubtitle,
         };
     }
   }
@@ -316,7 +323,7 @@
   <header class="panel-header">
     <div class="header-left">
       <div class="panel-title">
-        <h1 class="panel-title-text">Inbox</h1>
+        <h1 class="panel-title-text">{tr.inbox.title}</h1>
       </div>
     </div>
     <RefreshButton
@@ -327,40 +334,40 @@
   </header>
 
   <div class="filters-bar">
-    <div class="filters" role="group" aria-label="Filter inbox items">
+    <div class="filters" role="group" aria-label={tr.inbox.filterItems}>
       <button
         class={["filter-btn", { active: filter === "all" }]}
         aria-pressed={filter === "all"}
         onclick={() => (filter = "all")}
       >
-        All
+        {tr.inbox.filterAll}
       </button>
       <button
         class={["filter-btn", { active: filter === "upcoming" }]}
         aria-pressed={filter === "upcoming"}
         onclick={() => (filter = "upcoming")}
       >
-        Upcoming
+        {tr.inbox.filterUpcoming}
       </button>
       <button
         class={["filter-btn", { active: filter === "graded" }]}
         aria-pressed={filter === "graded"}
         onclick={() => (filter = "graded")}
       >
-        Graded
+        {tr.inbox.filterGraded}
       </button>
       <button
         class={["filter-btn", { active: filter === "announcements" }]}
         aria-pressed={filter === "announcements"}
         onclick={() => (filter = "announcements")}
       >
-        Announcements
+        {tr.inbox.filterAnnouncements}
       </button>
     </div>
   </div>
 
   {#if loading && inboxItems === null}
-    <div class="list" aria-busy="true" role="status" aria-label="Loading inbox">
+    <div class="list" aria-busy="true" role="status" aria-label={tr.inbox.loading}>
       {#each [0, 1, 2, 3] as idx (idx)}
         <div class="card-skeleton" aria-hidden="true">
           <div class="skeleton-row">
@@ -375,7 +382,7 @@
   {:else if loadFailed && inboxItems === null}
     <div class="state-message">
       <button class="retry-btn" onclick={load} disabled={loading}>
-        Try again
+        {tr.inbox.tryAgain}
       </button>
     </div>
   {:else}
@@ -385,9 +392,9 @@
           <div class="empty-icon" aria-hidden="true">
             <SleepingSquareLinear size={44} />
           </div>
-          <p class="empty-title">All caught up!</p>
+          <p class="empty-title">{tr.inbox.allCaughtUpTitle}</p>
           <p class="empty-subtitle">
-            Everything's up to date. Go grab a cup of coffee.
+            {tr.inbox.allCaughtUpSubtitle}
           </p>
         </div>
       {:else if inboxCards.length === 0}
@@ -404,7 +411,7 @@
             <button class="card unread" onclick={() => openDetail(item)}>
               <div class="card-top">
                 <div class="card-top-left">
-                  <span class="unread-dot" aria-label="Unread"></span>
+                  <span class="unread-dot" aria-label={tr.inbox.unread}></span>
                   <span
                     class="type-icon"
                     style="color: {meta.color}"
@@ -417,7 +424,7 @@
                   <h3 class="card-name">{item.title}</h3>
                 </div>
                 {#if grade}
-                  <span class="grade-badge" aria-label="Grade {grade}">
+                  <span class="grade-badge" aria-label={interpolate(tr.inbox.grade, { grade })}>
                     {grade}
                   </span>
                 {/if}
@@ -426,7 +433,7 @@
                 <p class="card-message">{messageText}</p>
               {/if}
               <div class="card-footer">
-                <span class="card-cta">View details</span>
+                <span class="card-cta">{tr.inbox.viewDetails}</span>
                 <span class="card-arrow" aria-hidden="true">
                   <ArrowRightLinear size={14} />
                 </span>
@@ -448,7 +455,7 @@
     >
       <header class="detail-header">
         <div class="detail-heading">
-          <span class="unread-dot" aria-label="Unread"></span>
+          <span class="unread-dot" aria-label={tr.inbox.unread}></span>
           <span
             class="type-icon"
             style="color: {detailCard.meta.color}"
@@ -466,7 +473,7 @@
               {#if detailCard.grade}
                 <span
                   class="grade-badge detail-grade"
-                  aria-label="Grade {detailCard.grade}"
+                  aria-label={interpolate(tr.inbox.grade, { grade: detailCard.grade })}
                 >
                   {detailCard.grade}
                 </span>
@@ -480,7 +487,7 @@
         <button
           class="close-btn"
           onclick={closeDetail}
-          aria-label="Close details"
+          aria-label={tr.inbox.closeDetails}
         >
           ✕
         </button>
@@ -488,7 +495,7 @@
 
       <div class="detail-body">
         <div class="message-section">
-          <h3 class="section-label">Message</h3>
+          <h3 class="section-label">{tr.inbox.message}</h3>
           {#if detailCard.messageText}
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -496,7 +503,7 @@
               {@html detailCard.messageHtml}
             </p>
           {:else}
-            <p class="detail-message muted">No additional message provided.</p>
+            <p class="detail-message muted">{tr.inbox.noMessage}</p>
           {/if}
         </div>
       </div>
@@ -508,7 +515,7 @@
             onclick={() => openExternalURL(detailCard.item.html_url!)}
           >
             <SquareTopDownLinear size={15} />
-            Open in Canvas
+            {tr.inbox.openInCanvas}
           </button>
         </footer>
       {/if}

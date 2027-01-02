@@ -4,6 +4,9 @@
   import { openExternalURL } from "./url";
   import type { ActionItem } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+  import { getLocale, interpolate, translations } from "./i18n/index.svelte.ts";
+
+  const tr = $derived(translations[getLocale()]);
 
   let {
     items,
@@ -30,26 +33,26 @@
         return {
           color: "#f87171",
           bg: "rgba(248, 113, 113, 0.14)",
-          label: "missing",
+          label: tr.nextActions.statusMissing,
         };
       case "submitted":
         return {
           color: "#60a5fa",
           bg: "rgba(96, 165, 250, 0.14)",
-          label: "submitted",
+          label: tr.nextActions.statusSubmitted,
         };
       case "graded":
         return {
           color: "#4ade80",
           bg: "rgba(74, 222, 128, 0.14)",
-          label: "graded",
+          label: tr.nextActions.statusGraded,
         };
       case "pending":
       default:
         return {
           color: "#fbbf24",
           bg: "rgba(251, 191, 36, 0.14)",
-          label: "pending",
+          label: tr.nextActions.statusPending,
         };
     }
   }
@@ -67,8 +70,8 @@
 
   function formatDue(item: ActionItem): string {
     const date = parseDue(item);
-    if (!date) return "No due date";
-    return date.toLocaleString(undefined, {
+    if (!date) return tr.nextActions.noDueDate;
+    return date.toLocaleString(getLocale(), {
       month: "short",
       day: "numeric",
       hour: "numeric",
@@ -79,7 +82,9 @@
   function formatPoints(item: ActionItem): string | null {
     if (item.points_possible == null) return null;
     const value = item.points_possible;
-    return `${Number.isInteger(value) ? value : value.toFixed(1)} pts`;
+    return interpolate(tr.nextActions.pointsValue, {
+      value: Number.isInteger(value) ? value : value.toFixed(1),
+    });
   }
 
   function itemKey(item: ActionItem, index: number): string {
@@ -125,8 +130,8 @@
       key: itemKey(item, idx),
       title: item.title,
       htmlUrl: item.html_url,
-      courseLabel: item.course_name?.trim() || "Sin curso",
-      scoreLabel: `Priority ${item.score.toFixed(1)}`,
+      courseLabel: item.course_name?.trim() || tr.nextActions.noCourse,
+      scoreLabel: interpolate(tr.nextActions.priority, { score: item.score.toFixed(1) }),
       meta: statusMeta(item.status),
       dueLabel: formatDue(item),
       pointsLabel: formatPoints(item),
@@ -137,7 +142,7 @@
 
 <section
   class="next-actions"
-  aria-label="Next Actions"
+  aria-label={tr.nextActions.title}
   aria-busy={loading || refreshing}
 >
   <header class="next-actions-header">
@@ -156,11 +161,11 @@
             aria-pressed={showDone}
             onclick={() => (showDone = !showDone)}
           >
-            Show done
+            {tr.nextActions.showDone}
           </button>
         {/snippet}
       </Tooltip.Trigger>
-      <Tooltip.Content side="bottom">Show submitted and graded</Tooltip.Content>
+      <Tooltip.Content side="bottom">{tr.nextActions.showDoneTooltip}</Tooltip.Content>
     </Tooltip.Root>
   </header>
 
@@ -178,7 +183,7 @@
         onclick={() => onRetry?.()}
         disabled={loading}
       >
-        Try again
+        {tr.nextActions.tryAgain}
       </button>
     </div>
   {:else if rows.length === 0}
@@ -187,12 +192,12 @@
         <CupHotLinear size={44} />
       </div>
       <p class="empty-title">
-        {showDone ? "Nothing on the list" : "All caught up!"}
+        {showDone ? tr.nextActions.emptyDoneTitle : tr.nextActions.emptyTitle}
       </p>
       <p class="empty-subtitle">
         {showDone
-          ? "No tasks lined up right now. Take a quiet breather."
-          : "No pending actions. Go grab a warm cup of coffee."}
+          ? tr.nextActions.emptyDoneSubtitle
+          : tr.nextActions.emptySubtitle}
       </p>
     </div>
   {:else}

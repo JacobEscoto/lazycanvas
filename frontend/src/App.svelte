@@ -20,6 +20,9 @@
   import Sidebar, { type SettingsSection } from "@/lib/Sidebar.svelte";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+  import { getLocale, translations } from "./lib/i18n/index.svelte.ts";
+
+  const tr = $derived(translations[getLocale()]);
 
   const SIDEBAR_STORAGE_KEY = "lazycanvas:sidebar-collapsed";
 
@@ -212,10 +215,10 @@
                   class="back-btn"
                   type="button"
                   onclick={openCourses}
-                  aria-label="Back to courses"
+                  aria-label={tr.courseDetail.backToCourses}
                 >
                   <ArrowLeftLinear size={14} />
-                  <span>Back</span>
+                  <span>{tr.courseDetail.back}</span>
                 </button>
                 <div class="course-heading">
                   <h1 class="course-name">{selectedCourse.name}</h1>
@@ -234,7 +237,7 @@
             <header
               class="course-tabs"
               role="tablist"
-              aria-label="Course sections"
+              aria-label={tr.courseDetail.sections}
             >
               <button
                 class={[
@@ -245,7 +248,7 @@
                 aria-selected={courseSection === "assignments"}
                 onclick={() => (courseSection = "assignments")}
               >
-                Assignments
+                {tr.courseDetail.assignmentsTab}
               </button>
               <button
                 class={["course-tab", { active: courseSection === "files" }]}
@@ -253,7 +256,7 @@
                 aria-selected={courseSection === "files"}
                 onclick={() => (courseSection = "files")}
               >
-                Files
+                {tr.courseDetail.filesTab}
               </button>
             </header>
 

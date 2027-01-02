@@ -3,6 +3,7 @@
   import GeneralSettings from "./settings/GeneralSettings.svelte";
   // import AppearanceSettings from "./settings/AppearanceSettings.svelte";
   import AboutSettings from "./settings/AboutSettings.svelte";
+  import { getLocale, translations } from "./i18n/index.svelte.ts";
 
   let {
     section = "general",
@@ -14,11 +15,13 @@
     onSaved?: () => void;
   } = $props();
 
-  const titles: Record<SettingsSection, string> = {
-    general: "General",
-    appearance: "Appearance",
-    about: "About",
-  };
+  const tr = $derived(translations[getLocale()]);
+
+  const titles = $derived<Record<SettingsSection, string>>({
+    general: tr.settings.general,
+    appearance: tr.settings.appearance,
+    about: tr.settings.about,
+  });
 </script>
 
 <section class="flex h-full min-h-0 flex-col text-foreground">

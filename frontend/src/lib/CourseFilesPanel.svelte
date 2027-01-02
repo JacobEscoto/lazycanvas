@@ -24,6 +24,13 @@
   import { toast } from "./toast.svelte.ts";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import {
+    getLocale,
+    interpolate,
+    translations,
+  } from "./i18n/index.svelte.ts";
+
+  const tr = $derived(translations[getLocale()]);
 
   let {
     course,
@@ -77,7 +84,7 @@
       expandedModules = new Set(modules.length > 0 ? [modules[0].id] : []);
     } catch (err) {
       loadFailed = true;
-      toast.error(formatError(err, "Failed to load course files"));
+      toast.error(formatError(err, tr.courseFiles.loadFailed));
     } finally {
       loading = false;
     }
@@ -105,7 +112,7 @@
       selectedIds = new Set();
       expandedModules = new Set(modules.length > 0 ? [modules[0].id] : []);
     } catch (err) {
-      toast.error(formatError(err, "Failed to refresh course files"));
+      toast.error(formatError(err, tr.courseFiles.refreshFailed));
     } finally {
       refreshing = false;
     }
@@ -213,11 +220,17 @@
 
       if (failed > 0) {
         toast.error(
-          `${failed} file${failed === 1 ? "" : "s"} could not be downloaded.`,
+          failed === 1
+            ? tr.courseFiles.fileFailed
+            : interpolate(tr.courseFiles.filesFailed, { count: failed }),
         );
       } else {
         toast.success(
-          `${completed} file${completed === 1 ? "" : "s"} downloaded.`,
+          completed === 1
+            ? tr.courseFiles.fileDownloaded
+            : interpolate(tr.courseFiles.filesDownloaded, {
+                count: completed,
+              }),
         );
       }
     } catch (err) {
@@ -225,8 +238,8 @@
         formatError(
           err,
           choosingFolder
-            ? "Could not choose a download folder"
-            : "Download failed",
+            ? tr.courseFiles.chooseFolderFailed
+            : tr.courseFiles.downloadFailed,
         ),
       );
     } finally {
@@ -258,7 +271,7 @@
           .slice(dot + 1)
           .toUpperCase()
           .replace(/[^A-Z0-9]/g, "")
-      : "FILE";
+      : tr.courseFiles.defaultExtension;
   }
 
   function fileIcon(file: ModuleFile): FileIconComponent {
@@ -375,7 +388,7 @@
         class="modules-list"
         aria-busy="true"
         role="status"
-        aria-label="Loading files"
+        aria-label={tr.courseFiles.loading}
       >
         {#each [0, 1, 2] as modIdx (modIdx)}
           <div class="module" aria-hidden="true">
@@ -405,16 +418,16 @@
       </div>
     {:else if loadFailed && !hasLoaded}
       <div class="content-state">
-        <button class="retry-btn" onclick={load}>Try again</button>
+        <button class="retry-btn" onclick={load}>{tr.courseFiles.tryAgain}</button>
       </div>
     {:else if !hasFiles}
       <div class="empty-state">
         <div class="empty-icon" aria-hidden="true">
           <FolderDotOpenLinear size={44} />
         </div>
-        <p class="empty-title">No files available</p>
+        <p class="empty-title">{tr.courseFiles.emptyTitle}</p>
         <p class="empty-subtitle">
-          This course does not have any downloadable files yet.
+          {tr.courseFiles.emptySubtitle}
         </p>
       </div>
     {:else}
@@ -431,7 +444,7 @@
                     disabled={moduleFiles(module).filter(
                       (file) => file.downloadable,
                     ).length === 0}
-                    aria-label={`Select all files in ${module.name}`}
+                    aria-label={interpolate(tr.courseFiles.selectAllInModule, { name: module.name })}
                   />
                 </div>
                 <button
@@ -439,7 +452,12 @@
                   type="button"
                   onclick={() => toggleModuleExpansion(module)}
                   aria-expanded={expandedModules.has(module.id)}
-                  aria-label={`${expandedModules.has(module.id) ? "Collapse" : "Expand"} ${module.name}`}
+                  aria-label={interpolate(
+                    expandedModules.has(module.id)
+                      ? tr.courseFiles.collapseModule
+                      : tr.courseFiles.expandModule,
+                    { name: module.name },
+                  )}
                 >
                   <span
                     class={expandedModules.has(module.id)
@@ -464,13 +482,17 @@
                 </button>
               </div>
               <span class="module-count">
-                {moduleFiles(module).length}
-                {moduleFiles(module).length === 1 ? "file" : "files"}
+                {interpolate(
+                  moduleFiles(module).length === 1
+                    ? tr.courseFiles.fileCount
+                    : tr.courseFiles.filesCount,
+                  { count: moduleFiles(module).length },
+                )}
               </span>
             </div>
 
             {#if expandedModules.has(module.id) && moduleFiles(module).length === 0}
-              <p class="module-empty">No downloadable files</p>
+              <p class="module-empty">{tr.courseFiles.noDownloadableFiles}</p>
             {:else if expandedModules.has(module.id)}
               <ul class="file-list">
                 {#each moduleFiles(module).map(fileCard) as card (card.file.id)}
@@ -534,14 +556,17 @@
             onCheckedChange={toggleAll}
             disabled={allFiles().length === 0}
           />
-          <span>Select all</span>
+          <span>{tr.courseFiles.selectAll}</span>
         </label>
         <label class="organize-toggle">
           <Checkbox bind:checked={organizeByModule} />
-          <span>By module</span>
+          <span>{tr.courseFiles.byModule}</span>
         </label>
         <span class="selection-count">
-          {selectedFiles.length} selected · {formatSize(selectedSize)}
+          {interpolate(tr.courseFiles.selectionSummary, {
+            count: selectedFiles.length,
+            size: formatSize(selectedSize),
+          })}
         </span>
       </div>
 
@@ -557,10 +582,10 @@
           <DownloadMinimalisticLinear size={17} />
           <span>
             {choosingFolder
-              ? "Choose folder…"
+              ? tr.courseFiles.chooseFolder
               : downloading
-                ? "Downloading…"
-                : "Download"}
+                ? tr.courseFiles.downloading
+                : tr.courseFiles.download}
           </span>
         </button>
       </div>

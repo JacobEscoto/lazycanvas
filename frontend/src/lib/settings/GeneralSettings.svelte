@@ -13,6 +13,15 @@
     ConfigService,
   } from "../../../bindings/github.com/JacobEscoto/lazycanvas/internal/services";
   import { toast } from "../toast.svelte.ts";
+  import {
+    getLocale,
+    interpolate,
+    setLocale,
+    translations,
+    type Locale,
+  } from "../i18n/index.svelte.ts";
+
+  const tr = $derived(translations[getLocale()]);
 
   let {
     hasConfig = false,
@@ -32,17 +41,23 @@
   let pollingInterval = $state(30);
   let savingPolling = $state(false);
 
-  const pollingOptions: { value: number; label: string }[] = [
-    { value: 0, label: "Off" },
-    { value: 10, label: "Every 10 min" },
-    { value: 15, label: "Every 15 min" },
-    { value: 30, label: "Every 30 min" },
-    { value: 60, label: "Every 60 min" },
+  const pollingOptions = $derived<{ value: number; label: string }[]>([
+    { value: 0, label: tr.general.pollingOff },
+    ...[10, 15, 30, 60].map((minutes) => ({
+      value: minutes,
+      label: interpolate(tr.general.pollingEvery, { minutes }),
+    })),
+  ]);
+
+  const languageOptions: { value: Locale; label: string }[] = [
+    { value: "en", label: "English" },
+    { value: "es", label: "Español" },
   ];
 
   const pollingLabel = $derived(
     pollingOptions.find((option) => option.value === pollingInterval)
-      ?.label ?? `Every ${pollingInterval} min`,
+      ?.label ??
+      interpolate(tr.general.pollingEvery, { minutes: pollingInterval }),
   );
 
   onMount(async () => {
@@ -77,7 +92,7 @@
     const trimmedURL = instituteURL.trim();
     const trimmedToken = token.trim();
     if (!trimmedURL || !trimmedToken) {
-      toast.error("Enter both the Canvas URL and access token.");
+      toast.error(tr.general.enterBoth);
       return;
     }
 
@@ -86,7 +101,7 @@
       await ConfigService.Save(trimmedURL, trimmedToken);
       instituteURL = trimmedURL;
       token = "";
-      toast.success("Canvas connection saved.");
+      toast.success(tr.general.connectionSaved);
       onSaved?.();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
@@ -101,7 +116,7 @@
       await ConfigService.SetMinimizeToTray(checked);
       minimizeToTray = checked;
     } catch {
-      toast.error("Failed to save system tray preference.");
+      toast.error(tr.general.traySaveFailed);
     } finally {
       savingTray = false;
     }
@@ -114,9 +129,9 @@
     try {
       await ConfigService.SetPollingInterval(minutes);
       pollingInterval = minutes;
-      toast.success("Polling interval saved.");
+      toast.success(tr.general.pollingSaved);
     } catch {
-      toast.error("Failed to save polling interval.");
+      toast.error(tr.general.pollingSaveFailed);
     } finally {
       savingPolling = false;
     }
@@ -126,9 +141,9 @@
     clearingCache = true;
     try {
       await CacheService.Clear();
-      toast.success("Canvas cache cleared.");
+      toast.success(tr.general.cacheCleared);
     } catch {
-      toast.error("Failed to clear cache.");
+      toast.error(tr.general.cacheClearFailed);
     } finally {
       clearingCache = false;
     }
@@ -142,19 +157,19 @@
         id="connection-title"
         class="text-[0.95rem] font-semibold text-foreground"
       >
-        Canvas connection
+        {tr.general.connectionTitle}
       </h2>
       <Tooltip.Root>
         <Tooltip.Trigger
           class="inline-flex cursor-help text-muted-foreground/70 transition-colors hover:text-muted-foreground"
-          aria-label="About Canvas connection"
+          aria-label={tr.general.aboutConnection}
         >
           <QuestionCircleLinear size={15} />
         </Tooltip.Trigger>
         <Tooltip.Content side="top">
           {hasConfig
-            ? "Update the Canvas instance or replace the saved access token."
-            : "Connect your Canvas account to load courses and assignments."}
+            ? tr.general.connectionTooltipWithConfig
+            : tr.general.connectionTooltipNoConfig}
         </Tooltip.Content>
       </Tooltip.Root>
     </div>
@@ -165,7 +180,7 @@
           for="canvas-url"
           class="text-[0.8125rem] font-medium text-foreground/85"
         >
-          Canvas URL
+          {tr.general.canvasUrl}
         </label>
         <input
           id="canvas-url"
@@ -173,7 +188,7 @@
           type="url"
           bind:value={instituteURL}
           placeholder={loadingConfig
-            ? "Loading saved address…"
+            ? tr.general.loadingSavedAddress
             : "https://canvas.example.edu"}
           autocomplete="url"
           inputmode="url"
@@ -191,10 +206,10 @@
             for="canvas-token"
             class="text-[0.8125rem] font-medium text-foreground/85"
           >
-            Access token
+            {tr.general.accessToken}
           </label>
           <span class="text-[11px] text-muted-foreground">
-            {hasConfig ? "Saved token stays hidden" : "Stored locally"}
+            {hasConfig ? tr.general.savedTokenHidden : tr.general.storedLocally}
           </span>
         </div>
         <input
@@ -202,7 +217,7 @@
           name="canvas-token"
           type="password"
           bind:value={token}
-          placeholder="Paste your Canvas access token"
+          placeholder={tr.general.tokenPlaceholder}
           autocomplete="new-password"
           autocapitalize="none"
           spellcheck="false"
@@ -218,7 +233,7 @@
           disabled={saving || loadingConfig}
           class="inline-flex min-h-10 min-w-36 cursor-pointer items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-(--accent-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-55"
         >
-          {saving ? "Saving…" : hasConfig ? "Save changes" : "Save connection"}
+          {saving ? tr.general.saving : hasConfig ? tr.general.saveChanges : tr.general.saveConnection}
         </button>
       </div>
     </form>
@@ -230,17 +245,17 @@
         id="behavior-title"
         class="text-[0.95rem] font-semibold text-foreground"
       >
-        Behavior
+        {tr.general.behaviorTitle}
       </h2>
       <Tooltip.Root>
         <Tooltip.Trigger
           class="inline-flex cursor-help text-muted-foreground/70 transition-colors hover:text-muted-foreground"
-          aria-label="About behavior"
+          aria-label={tr.general.aboutBehavior}
         >
           <QuestionCircleLinear size={15} />
         </Tooltip.Trigger>
         <Tooltip.Content side="top">
-          Choose what happens when you close the window.
+          {tr.general.behaviorTooltip}
         </Tooltip.Content>
       </Tooltip.Root>
     </div>
@@ -252,29 +267,28 @@
         checked={minimizeToTray}
         disabled={savingTray}
         onCheckedChange={(value) => toggleMinimizeToTray(value === true)}
-        aria-label="Keep running in the system tray"
+        aria-label={tr.general.minimizeToTray}
       />
       <span class="flex flex-col gap-0.5">
-        <span>Keep running in the system tray</span>
+        <span>{tr.general.minimizeToTray}</span>
         <span class="text-xs leading-relaxed text-muted-foreground">
-          Closing the window hides LazyCanvas instead of quitting it.
+          {tr.general.minimizeToTrayDescription}
         </span>
       </span>
     </label>
 
     <div class="mt-5 flex max-w-xl items-center justify-between gap-3">
       <span class="flex items-center gap-2 text-sm text-foreground">
-        <span>Background refresh</span>
+        <span>{tr.general.backgroundRefresh}</span>
         <Tooltip.Root>
           <Tooltip.Trigger
             class="inline-flex cursor-help text-muted-foreground/70 transition-colors hover:text-muted-foreground"
-            aria-label="About background refresh"
+            aria-label={tr.general.aboutBackgroundRefresh}
           >
             <QuestionCircleLinear size={15} />
           </Tooltip.Trigger>
           <Tooltip.Content side="top">
-            Recommended: 15–30 min. Shorter intervals may hit Canvas rate
-            limits.
+            {tr.general.backgroundRefreshTooltip}
           </Tooltip.Content>
         </Tooltip.Root>
       </span>
@@ -285,7 +299,7 @@
               {...menuProps}
               type="button"
               disabled={savingPolling}
-              aria-label="Polling interval"
+              aria-label={tr.general.pollingInterval}
               class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-border bg-input px-3.5 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-55"
             >
               <span>{pollingLabel}</span>
@@ -309,6 +323,50 @@
     </div>
   </section>
 
+  <section class="border-t border-border py-6" aria-labelledby="language-title">
+    <div class="flex max-w-xl items-center gap-2">
+      <h2
+        id="language-title"
+        class="text-[0.95rem] font-semibold text-foreground"
+      >
+        {tr.general.languageTitle}
+      </h2>
+    </div>
+
+    <div class="mt-4 flex max-w-xl items-center justify-between gap-3">
+      <span class="text-sm text-foreground">
+        <span>{tr.general.displayLanguage}</span>
+      </span>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props: menuProps })}
+            <button
+              {...menuProps}
+              type="button"
+              aria-label={tr.general.displayLanguage}
+              class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-border bg-input px-3.5 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+            >
+              <span>{languageOptions.find((option) => option.value === getLocale())?.label}</span>
+              <AltArrowDownLinear size={14} aria-hidden="true" />
+            </button>
+          {/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="w-44">
+          <DropdownMenu.RadioGroup
+            value={getLocale()}
+            onValueChange={(value) => setLocale(value as Locale)}
+          >
+            {#each languageOptions as option (option.value)}
+              <DropdownMenu.RadioItem value={option.value}>
+                {option.label}
+              </DropdownMenu.RadioItem>
+            {/each}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    </div>
+  </section>
+
   {#if hasConfig}
     <section class="border-t border-border py-6" aria-labelledby="cache-title">
       <div
@@ -320,18 +378,17 @@
               id="cache-title"
               class="text-[0.95rem] font-semibold text-foreground"
             >
-              Local data
+              {tr.general.localDataTitle}
             </h2>
             <Tooltip.Root>
               <Tooltip.Trigger
                 class="inline-flex cursor-help text-muted-foreground/70 transition-colors hover:text-muted-foreground"
-                aria-label="About local data"
+                aria-label={tr.general.aboutLocalData}
               >
                 <QuestionCircleLinear size={15} />
               </Tooltip.Trigger>
               <Tooltip.Content side="top">
-                Clear stored Canvas responses. Your next refresh will download
-                them again.
+                {tr.general.localDataTooltip}
               </Tooltip.Content>
             </Tooltip.Root>
           </div>
@@ -344,7 +401,7 @@
           class="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-md border border-border bg-input px-3.5 py-2 text-sm font-medium text-foreground hover:border-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-55"
         >
           <BroomLinear size={16} aria-hidden="true" />
-          <span>{clearingCache ? "Clearing cache…" : "Clear cache"}</span>
+          <span>{clearingCache ? tr.general.clearingCache : tr.general.clearCache}</span>
         </button>
       </div>
     </section>

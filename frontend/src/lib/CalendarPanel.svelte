@@ -25,6 +25,13 @@
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+  import {
+    getLocale,
+    interpolate,
+    translations,
+  } from "./i18n/index.svelte.ts";
+
+  const tr = $derived(translations[getLocale()]);
 
   type ViewMode = "day" | "week" | "month";
 
@@ -58,11 +65,11 @@
   }
 
   const MAX_CELL_EVENTS = 3;
-  const viewOptions: { value: ViewMode; label: string }[] = [
-    { value: "day", label: "Day" },
-    { value: "week", label: "Week" },
-    { value: "month", label: "Month" },
-  ];
+  const viewOptions = $derived<{ value: ViewMode; label: string }[]>([
+    { value: "day", label: tr.calendar.viewDay },
+    { value: "week", label: tr.calendar.viewWeek },
+    { value: "month", label: tr.calendar.viewMonth },
+  ]);
 
   let events = $state<CalendarEvent[] | null>(null);
   let nextActions = $state<ActionItem[] | null>(null);
@@ -109,16 +116,16 @@
   }
 
   function formatTime(date: Date | null): string {
-    if (!date) return "No time";
-    return date.toLocaleTimeString(undefined, {
+    if (!date) return tr.calendar.noTime;
+    return date.toLocaleTimeString(getLocale(), {
       hour: "numeric",
       minute: "2-digit",
     });
   }
 
   function formatDateTime(date: Date | null): string {
-    if (!date) return "No due date";
-    return date.toLocaleString(undefined, {
+    if (!date) return tr.calendar.noDueDate;
+    return date.toLocaleString(getLocale(), {
       dateStyle: "medium",
       timeStyle: "short",
     });
@@ -129,11 +136,13 @@
     const diffDays = Math.round(
       (startOfDay(date).getTime() - today.getTime()) / 86_400_000,
     );
-    if (diffDays === 0) return "Today";
-    if (diffDays === 1) return "Tomorrow";
-    if (diffDays === -1) return "Yesterday";
-    if (diffDays < -1) return `${Math.abs(diffDays)}d ago`;
-    if (diffDays <= 14) return `In ${diffDays}d`;
+    if (diffDays === 0) return tr.calendar.today;
+    if (diffDays === 1) return tr.calendar.tomorrow;
+    if (diffDays === -1) return tr.calendar.yesterday;
+    if (diffDays < -1)
+      return interpolate(tr.calendar.daysAgo, { count: Math.abs(diffDays) });
+    if (diffDays <= 14)
+      return interpolate(tr.calendar.inDays, { count: diffDays });
     return "";
   }
 
@@ -194,14 +203,14 @@
         return {
           color: "#fbbf24",
           bg: "rgba(251, 191, 36, 0.14)",
-          label: "Assignment",
+          label: tr.calendar.typeAssignment,
           icon: DocumentLinear,
         };
       case "quiz":
         return {
           color: "#c084fc",
           bg: "rgba(192, 132, 252, 0.14)",
-          label: "Quiz",
+          label: tr.calendar.typeQuiz,
           icon: ClockCircleLinear,
         };
       case "discussion":
@@ -209,7 +218,7 @@
         return {
           color: "#4ade80",
           bg: "rgba(74, 222, 128, 0.14)",
-          label: "Discussion",
+          label: tr.calendar.typeDiscussion,
           icon: Dialog2Linear,
         };
       default: {
@@ -220,7 +229,7 @@
         return {
           color: "#60a5fa",
           bg: "rgba(96, 165, 250, 0.14)",
-          label: readable || "Event",
+          label: readable || tr.calendar.typeEvent,
           icon: CalendarLinear,
         };
       }
@@ -247,7 +256,7 @@
       events = (data ?? []).filter((e): e is CalendarEvent => e !== null);
     } catch (err) {
       loadFailed = true;
-      toast.error(formatError(err, "Failed to load calendar events"));
+      toast.error(formatError(err, tr.calendar.loadFailed));
     } finally {
       loading = false;
     }
@@ -264,7 +273,7 @@
     } catch (err) {
       if (seq !== nextActionsSeq) return;
       nextActionsFailed = true;
-      toast.error(formatError(err, "Failed to load next actions"));
+      toast.error(formatError(err, tr.calendar.loadNextActionsFailed));
     } finally {
       if (seq === nextActionsSeq) {
         loadingNextActions = false;
@@ -288,7 +297,7 @@
     } else {
       ok = false;
       toast.error(
-        formatError(eventsResult.reason, "Failed to refresh calendar events"),
+        formatError(eventsResult.reason, tr.calendar.refreshFailed),
       );
     }
     if (nextActionsResult.status === "fulfilled") {
@@ -304,13 +313,13 @@
         nextActionsFailed = true;
       }
       toast.error(
-        formatError(nextActionsResult.reason, "Failed to refresh next actions"),
+        formatError(nextActionsResult.reason, tr.calendar.refreshNextActionsFailed),
       );
     }
     loadingNextActions = false;
     refreshing = false;
     if (ok) {
-      toast.success("Calendar refreshed");
+      toast.success(tr.calendar.refreshed);
     }
   }
 
@@ -465,7 +474,7 @@
         base.getMonth(),
         base.getDate() + i,
       );
-      return d.toLocaleDateString(undefined, { weekday: "short" });
+      return d.toLocaleDateString(getLocale(), { weekday: "short" });
     });
   });
 
@@ -509,7 +518,7 @@
       date,
       dayKey,
       dayNumber: date.getDate(),
-      weekdayLabel: date.toLocaleDateString(undefined, { weekday: "short" }),
+      weekdayLabel: date.toLocaleDateString(getLocale(), { weekday: "short" }),
       inCurrentMonth,
       isToday: dayKey === todayKey,
       events: sortChronological(eventsByDay.get(dayKey) ?? []),
@@ -571,7 +580,7 @@
   );
 
   const monthTitle = $derived(
-    currentMonth.toLocaleDateString(undefined, {
+    currentMonth.toLocaleDateString(getLocale(), {
       month: "long",
       year: "numeric",
     }),
@@ -581,24 +590,29 @@
     const sameMonth =
       weekStart.getMonth() === weekEnd.getMonth() &&
       weekStart.getFullYear() === weekEnd.getFullYear();
-    const start = weekStart.toLocaleDateString(undefined, {
+    const start = weekStart.toLocaleDateString(getLocale(), {
       month: "short",
       day: "numeric",
     });
-    const end = weekEnd.toLocaleDateString(undefined, {
+    const end = weekEnd.toLocaleDateString(getLocale(), {
       month: "short",
       day: "numeric",
       year: "numeric",
     });
     return sameMonth
-      ? `${weekStart.toLocaleDateString(undefined, { month: "long" })} ${weekStart.getDate()}–${weekEnd.getDate()}, ${weekEnd.getFullYear()}`
+      ? interpolate(tr.calendar.weekRangeSameMonth, {
+          month: weekStart.toLocaleDateString(getLocale(), { month: "long" }),
+          start: weekStart.getDate(),
+          end: weekEnd.getDate(),
+          year: weekEnd.getFullYear(),
+        })
       : `${start} – ${end}`;
   });
 
   const periodTitle = $derived.by(() => {
     if (viewMode === "month") return monthTitle;
     if (viewMode === "week") return weekTitle;
-    return selectedDayDate.toLocaleDateString(undefined, {
+    return selectedDayDate.toLocaleDateString(getLocale(), {
       weekday: "long",
       month: "long",
       day: "numeric",
@@ -607,7 +621,7 @@
   });
 
   const viewLabel = $derived(
-    viewOptions.find((o) => o.value === viewMode)?.label ?? "Month",
+    viewOptions.find((o) => o.value === viewMode)?.label ?? tr.calendar.viewMonth,
   );
 
   const activeMessageHtml = $derived(
@@ -627,14 +641,14 @@
                 type="button"
                 class="nav-btn back-btn"
                 onclick={goBack}
-                aria-label="Back to {previousView}"
+                aria-label={previousView === "week" ? tr.calendar.backToWeek : tr.calendar.backToMonth}
               >
                 <ArrowLeftLinear size={14} />
-                <span>{previousView === "week" ? "Week" : "Month"}</span>
+                <span>{previousView === "week" ? tr.calendar.viewWeek : tr.calendar.viewMonth}</span>
               </button>
             {/snippet}
           </Tooltip.Trigger>
-          <Tooltip.Content side="bottom">Back to {previousView}</Tooltip.Content>
+          <Tooltip.Content side="bottom">{previousView === "week" ? tr.calendar.backToWeek : tr.calendar.backToMonth}</Tooltip.Content>
         </Tooltip.Root>
       {/if}
       <h1 class="period-title">{periodTitle}</h1>
@@ -647,13 +661,13 @@
                 type="button"
                 class="icon-btn"
                 onclick={prevPeriod}
-                aria-label="Previous period"
+                aria-label={tr.calendar.previousPeriod}
               >
                 <ArrowLeftLinear size={15} />
               </button>
             {/snippet}
           </Tooltip.Trigger>
-          <Tooltip.Content side="bottom">Previous</Tooltip.Content>
+          <Tooltip.Content side="bottom">{tr.calendar.previous}</Tooltip.Content>
         </Tooltip.Root>
         <Tooltip.Root>
           <Tooltip.Trigger>
@@ -663,16 +677,16 @@
                 type="button"
                 class="icon-btn"
                 onclick={nextPeriod}
-                aria-label="Next period"
+                aria-label={tr.calendar.nextPeriod}
               >
                 <ArrowRightLinear size={15} />
               </button>
             {/snippet}
           </Tooltip.Trigger>
-          <Tooltip.Content side="bottom">Next</Tooltip.Content>
+          <Tooltip.Content side="bottom">{tr.calendar.next}</Tooltip.Content>
         </Tooltip.Root>
         <button type="button" class="nav-btn" onclick={goToToday}>
-          Today
+          {tr.calendar.today}
         </button>
       </div>
     </div>
@@ -688,14 +702,14 @@
                     {...menuProps}
                     type="button"
                     class="view-menu-btn"
-                    aria-label="Calendar view"
+                    aria-label={tr.calendar.calendarView}
                   >
                     <span>{viewLabel}</span>
                     <AltArrowDownLinear size={14} aria-hidden="true" />
                   </button>
                 {/snippet}
               </Tooltip.Trigger>
-              <Tooltip.Content side="bottom">View</Tooltip.Content>
+              <Tooltip.Content side="bottom">{tr.calendar.view}</Tooltip.Content>
             </Tooltip.Root>
           {/snippet}
         </DropdownMenu.Trigger>
@@ -721,14 +735,14 @@
               class={["icon-btn", { active: sidebarOpen }]}
               onclick={() => (sidebarOpen = !sidebarOpen)}
               aria-pressed={sidebarOpen}
-              aria-label={sidebarOpen ? "Collapse panel" : "Expand panel"}
+              aria-label={sidebarOpen ? tr.calendar.collapsePanel : tr.calendar.expandPanel}
             >
               <Columns2Linear size={15} />
             </button>
           {/snippet}
         </Tooltip.Trigger>
         <Tooltip.Content side="bottom">
-          {sidebarOpen ? "Collapse panel" : "Expand panel"}
+          {sidebarOpen ? tr.calendar.collapsePanel : tr.calendar.expandPanel}
         </Tooltip.Content>
       </Tooltip.Root>
       <RefreshButton
@@ -744,7 +758,7 @@
       class="loading-grid"
       aria-busy="true"
       role="status"
-      aria-label="Loading calendar"
+      aria-label={tr.calendar.loading}
     >
       <div class="skeleton-calendar" aria-hidden="true">
         {#each Array.from({ length: 35 }, (_, i) => i) as idx (idx)}
@@ -755,7 +769,7 @@
   {:else if loadFailed && events === null}
     <div class="state-message">
       <button type="button" class="retry-btn" onclick={load} disabled={loading}>
-        Try again
+        {tr.calendar.tryAgain}
       </button>
     </div>
   {:else if events !== null}
@@ -792,7 +806,7 @@
                       e.stopPropagation();
                       selectDay(cell);
                     }}
-                    aria-label={cell.date.toLocaleDateString(undefined, {
+                    aria-label={cell.date.toLocaleDateString(getLocale(), {
                       weekday: "long",
                       month: "long",
                       day: "numeric",
@@ -839,7 +853,9 @@
                           selectDay(cell);
                         }}
                       >
-                        +{cell.events.length - MAX_CELL_EVENTS} more
+                        {interpolate(tr.calendar.moreEvents, {
+                          count: cell.events.length - MAX_CELL_EVENTS,
+                        })}
                       </button>
                     {/if}
                   {/if}
@@ -871,7 +887,7 @@
                     e.stopPropagation();
                     selectDay(cell);
                   }}
-                  aria-label={cell.date.toLocaleDateString(undefined, {
+                  aria-label={cell.date.toLocaleDateString(getLocale(), {
                     weekday: "long",
                     month: "long",
                     day: "numeric",
@@ -919,9 +935,9 @@
                 <span class="day-empty-icon" aria-hidden="true">
                   <CalendarLinear size={40} />
                 </span>
-                <p class="day-empty-title">Nothing scheduled</p>
+                <p class="day-empty-title">{tr.calendar.emptyDayTitle}</p>
                 <p class="day-empty-subtitle">
-                  Clear day ahead. Enjoy the calm.
+                  {tr.calendar.emptyDaySubtitle}
                 </p>
               </div>
             {:else}
@@ -959,7 +975,7 @@
       </div>
 
       {#if sidebarOpen}
-        <aside class="sidebar" aria-label="Next Actions">
+        <aside class="sidebar" aria-label={tr.calendar.nextActions}>
           <NextActionsPanel
             items={nextActions}
             loading={loadingNextActions}
@@ -1011,7 +1027,7 @@
           type="button"
           class="close-btn"
           onclick={closeDetail}
-          aria-label="Close details"
+          aria-label={tr.calendar.closeDetails}
         >
           ✕
         </button>
@@ -1019,7 +1035,7 @@
 
       <div class="detail-body">
         <div class="message-section">
-          <h2 class="section-label">Details</h2>
+          <h2 class="section-label">{tr.calendar.details}</h2>
           {#if activeEvent.messageText}
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -1027,7 +1043,7 @@
               {@html activeMessageHtml}
             </p>
           {:else}
-            <p class="detail-message muted">No additional details provided.</p>
+            <p class="detail-message muted">{tr.calendar.noDetails}</p>
           {/if}
         </div>
       </div>
@@ -1040,7 +1056,7 @@
             onclick={() => openExternalURL(activeEvent!.event.html_url!)}
           >
             <SquareTopDownLinear size={15} />
-            Open in Canvas
+            {tr.calendar.openInCanvas}
           </button>
         </footer>
       {/if}

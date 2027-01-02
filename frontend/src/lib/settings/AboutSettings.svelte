@@ -8,6 +8,13 @@
   import { openExternalURL } from "../url";
   import { toast } from "../toast.svelte.ts";
   import AppIcon from "../AppIcon.svelte";
+  import {
+    getLocale,
+    interpolate,
+    translations,
+  } from "../i18n/index.svelte.ts";
+
+  const tr = $derived(translations[getLocale()]);
 
   const PROFILE_URL = "https://github.com/JacobEscoto";
   const REPO_URL = "https://github.com/JacobEscoto/lazycanvas";
@@ -48,27 +55,35 @@
       }
       if (info?.update_available) {
         if (info.can_auto_update) {
-          toast.info(`Update available: ${info.latest_version}`, 0, {
-            label: "Install",
-            onClick: () => installUpdate(),
-          });
+          toast.info(
+            interpolate(tr.about.updateAvailable, {
+              version: info.latest_version,
+            }),
+            0,
+            {
+              label: tr.about.install,
+              onClick: () => installUpdate(),
+            },
+          );
         } else {
           toast.info(
-            `Update available: ${info.latest_version}`,
+            interpolate(tr.about.updateAvailable, {
+              version: info.latest_version,
+            }),
             0,
             info.release_url
               ? {
-                  label: "View release",
+                  label: tr.about.viewRelease,
                   onClick: () => openExternalURL(info.release_url),
                 }
               : undefined,
           );
         }
       } else if (info) {
-        toast.success("You are up to date.");
+        toast.success(tr.about.upToDate);
       }
     } catch {
-      toast.error("Failed to check for updates.");
+      toast.error(tr.about.checkFailed);
     } finally {
       checkingUpdates = false;
     }
@@ -82,18 +97,22 @@
       const res = await UpdateService.ApplyUpdate();
       if (res?.installer_launched) {
         toast.success(
-          `Launching ${res.new_version} installer. LazyCanvas will close shortly.`,
+          interpolate(tr.about.launchingInstaller, {
+            version: res.new_version,
+          }),
           0,
         );
       } else {
         updateReady = true;
         toast.success(
-          `Updated to ${res?.new_version ?? updateInfo?.latest_version}. Restart LazyCanvas to apply.`,
+          interpolate(tr.about.updatedRestart, {
+            version: res?.new_version ?? updateInfo?.latest_version ?? "",
+          }),
           0,
         );
       }
     } catch (err) {
-      toast.error(formatError(err, "Failed to install update."));
+      toast.error(formatError(err, tr.about.installFailed));
     } finally {
       installingUpdate = false;
       downloadPercent = null;
@@ -106,9 +125,11 @@
 >
   <div class="flex flex-col items-center gap-2 text-sm text-muted-foreground">
     <p class="tabular-nums text-foreground/85">
-      Version {updateInfo?.current_version || currentVersion || "—"}
+      {interpolate(tr.about.version, {
+        version: updateInfo?.current_version || currentVersion || "—",
+      })}
     </p>
-    <p>Released under the GPL-v3 License</p>
+    <p>{tr.about.license}</p>
   </div>
 
   <div
@@ -121,7 +142,7 @@
 
   <div class="flex max-w-md flex-col items-center gap-3">
     <p class="text-xs leading-relaxed text-muted-foreground">
-      Written by
+      {tr.about.writtenBy}
       <button
         type="button"
         onclick={() => openExternalURL(PROFILE_URL)}
@@ -138,11 +159,11 @@
         disabled={checkingUpdates || installingUpdate}
         class="cursor-pointer text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {checkingUpdates ? "Checking…" : "Check for updates"}
+        {checkingUpdates ? tr.about.checking : tr.about.checkForUpdates}
       </button>
 
       {#if updateReady}
-        <span class="text-emerald-400">Restart to apply update</span>
+        <span class="text-emerald-400">{tr.about.restartToApply}</span>
       {:else if updateInfo?.update_available && updateInfo.can_auto_update}
         <button
           type="button"
@@ -152,10 +173,14 @@
         >
           {#if installingUpdate}
             {downloadPercent != null && downloadPercent > 0
-              ? `Installing… ${downloadPercent}%`
-              : "Installing…"}
+              ? interpolate(tr.about.installingPercent, {
+                  percent: downloadPercent,
+                })
+              : tr.about.installing}
           {:else}
-            Install {updateInfo.latest_version}
+            {interpolate(tr.about.installVersion, {
+              version: updateInfo.latest_version,
+            })}
           {/if}
         </button>
       {:else if updateInfo?.update_available && updateInfo.release_url}
@@ -164,7 +189,9 @@
           onclick={() => openExternalURL(updateInfo!.release_url)}
           class="inline-flex cursor-pointer items-center gap-1 text-primary underline-offset-4 hover:underline"
         >
-          <span>View {updateInfo.latest_version}</span>
+          <span>{interpolate(tr.about.viewVersion, {
+              version: updateInfo.latest_version,
+            })}</span>
           <SquareTopDownLinear size={12} aria-hidden="true" />
         </button>
       {/if}
@@ -180,8 +207,7 @@
     </div>
 
     <p class="mt-2 text-[11px] text-muted-foreground/60">
-      © 2026 JacobEscoto. LazyCanvas is an independent, unofficial client for
-      Canvas LMS.
+      {tr.about.footer}
     </p>
   </div>
 </div>

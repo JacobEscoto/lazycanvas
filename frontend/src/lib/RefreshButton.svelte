@@ -1,6 +1,9 @@
 <script lang="ts">
   import { RefreshLinear } from "@icons-d2/svelte";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+  import { getLocale, translations } from "./i18n/index.svelte.ts";
+
+  const tr = $derived(translations[getLocale()]);
 
   let {
     onRefresh,
@@ -25,14 +28,14 @@
         class={inline ? "refresh-fab inline" : "refresh-fab"}
         onclick={refresh}
         {disabled}
-        aria-label="Refresh"
+        aria-label={tr.refreshButton.refresh}
         type="button"
       >
         <RefreshLinear aria-hidden="true" size={15} />
       </button>
     {/snippet}
   </Tooltip.Trigger>
-  <Tooltip.Content>Refresh</Tooltip.Content>
+  <Tooltip.Content>{tr.refreshButton.refresh}</Tooltip.Content>
 </Tooltip.Root>
 
 <style>

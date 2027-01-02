@@ -24,6 +24,13 @@
   } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import * as Pagination from "$lib/components/ui/pagination/index.js";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import {
+    getLocale,
+    interpolate,
+    translations,
+  } from "./i18n/index.svelte.ts";
+
+  const tr = $derived(translations[getLocale()]);
 
   let {
     course,
@@ -58,7 +65,7 @@
       assignments = (data ?? []).filter((a): a is Assignment => a !== null);
     } catch (err) {
       loadFailed = true;
-      toast.error(formatError(err, "Failed to load assignments"));
+      toast.error(formatError(err, tr.assignments.loadFailed));
     } finally {
       loading = false;
     }
@@ -82,7 +89,7 @@
         Math.max(1, Math.ceil(assignments.length / pageSize)),
       );
     } catch (err) {
-      toast.error(formatError(err, "Failed to refresh assignments"));
+      toast.error(formatError(err, tr.assignments.refreshFailed));
     } finally {
       refreshing = false;
     }
@@ -114,10 +121,14 @@
         course.id,
         outputPath,
       );
-      if (!result) throw new Error("The export did not return a result.");
-      toast.success(`Gradebook saved to ${result.output_path || outputPath}`);
+      if (!result) throw new Error(tr.assignments.exportNoResult);
+      toast.success(
+        interpolate(tr.assignments.gradebookSaved, {
+          path: result.output_path || outputPath,
+        }),
+      );
     } catch (err) {
-      toast.error(formatError(err, "Failed to export grades"));
+      toast.error(formatError(err, tr.assignments.exportFailed));
     } finally {
       exporting = false;
     }
@@ -131,11 +142,11 @@
 
   function formatDate(
     ts: string | null | undefined,
-    fallback = "No due date",
+    fallback = tr.assignments.noDueDate,
   ): string {
     if (!ts) return fallback;
     try {
-      return new Date(ts).toLocaleString(undefined, {
+      return new Date(ts).toLocaleString(getLocale(), {
         dateStyle: "medium",
         timeStyle: "short",
       });
@@ -144,73 +155,90 @@
     }
   }
 
+  type SubmissionKind = "missing" | "late" | "graded" | "submitted" | "other";
+
   function submissionMeta(a: Assignment): {
     label: string;
     color: string;
     bg: string;
     isGraded: boolean;
+    kind: SubmissionKind;
   } {
     const sub = a.submission;
     if (!sub) {
       return {
-        label: "Not submitted",
+        label: tr.assignments.statusNotSubmitted,
         color: "#94a3b8",
         bg: "rgba(148, 163, 184, 0.14)",
         isGraded: false,
+        kind: "submitted",
       };
     }
     if (sub.workflow_state === "graded" || sub.score != null) {
       const qualifiers = [
-        sub.missing ? "Missing" : "",
-        sub.late ? "Late" : "",
+        sub.missing ? tr.assignments.statusMissing : "",
+        sub.late ? tr.assignments.statusLate : "",
       ].filter(Boolean);
       return {
-        label: ["Graded", ...qualifiers].join(" · "),
+        label: [tr.assignments.statusGraded, ...qualifiers].join(" · "),
         color: sub.missing ? "#f87171" : sub.late ? "#fbbf24" : "#60a5fa",
         bg: "rgba(59, 130, 246, 0.14)",
         isGraded: true,
+        kind: sub.missing ? "missing" : sub.late ? "late" : "graded",
       };
     }
     if (sub.missing) {
       return {
-        label: "Missing",
+        label: tr.assignments.statusMissing,
         color: "#f87171",
         bg: "rgba(248, 113, 113, 0.14)",
         isGraded: false,
+        kind: "missing",
       };
     }
     if (sub.late) {
       return {
-        label: "Submitted late",
+        label: tr.assignments.statusSubmittedLate,
         color: "#fbbf24",
         bg: "rgba(251, 191, 36, 0.14)",
         isGraded: false,
+        kind: "late",
       };
     }
     if (sub.workflow_state === "submitted") {
       return {
-        label: "Submitted",
+        label: tr.assignments.statusSubmitted,
         color: "#4ade80",
         bg: "rgba(74, 222, 128, 0.14)",
         isGraded: false,
+        kind: "submitted",
       };
     }
     if (sub.workflow_state === "unsubmitted") {
       return {
-        label: "Not submitted",
+        label: tr.assignments.statusNotSubmitted,
         color: "#94a3b8",
         bg: "rgba(148, 163, 184, 0.14)",
         isGraded: false,
+        kind: "submitted",
       };
     }
     const readable = (sub.workflow_state || "Unknown")
       .replace(/[_-]+/g, " ")
       .replace(/\b\w/g, (c) => c.toUpperCase());
+    const rawState = readable.toLowerCase();
     return {
       label: readable,
       color: "#94a3b8",
       bg: "rgba(148, 163, 184, 0.14)",
       isGraded: false,
+      kind: rawState.includes("missing")
+        ? "missing"
+        : rawState.includes("late")
+          ? "late"
+          : rawState.includes("submitted")
+            ? "submitted"
+            : "other",
     };
   }
 
@@ -219,11 +247,10 @@
   function statusIcon(
     status: ReturnType<typeof submissionMeta>,
   ): StatusIconComponent {
-    const label = status.label.toLowerCase();
-    if (label.includes("missing")) return DangerSquareLinear;
-    if (label.includes("late")) return ClockCircleLinear;
+    if (status.kind === "missing") return DangerSquareLinear;
+    if (status.kind === "late") return ClockCircleLinear;
     if (status.isGraded) return CheckCircleLinear;
-    if (label.includes("submitted")) return DocumentLinear;
+    if (status.kind === "submitted") return DocumentLinear;
     return CalendarLinear;
   }
 
@@ -235,7 +262,10 @@
 
   function formatPoints(points: number | null | undefined): string {
     if (points == null) return "";
-    return `${formatNumber(points)} ${points === 1 ? "pt" : "pts"}`;
+    return interpolate(
+      points === 1 ? tr.assignments.pointValue : tr.assignments.pointsValue,
+      { value: formatNumber(points) },
+    );
   }
 
   function scoreInfo(a: Assignment): {
@@ -255,7 +285,9 @@
       };
     }
     return {
-      text: `${formatNumber(score)} pts`,
+      text: interpolate(tr.assignments.scorePoints, {
+        score: formatNumber(score),
+      }),
       percent: null,
       barWidth: 0,
     };
@@ -263,18 +295,7 @@
 
   function formatSubmissionTypes(types: string[] | null | undefined): string {
     if (!types || types.length === 0) return "";
-    const labels: Record<string, string> = {
-      online_upload: "File upload",
-      online_text_entry: "Text entry",
-      online_url: "Website link",
-      online_quiz: "Online quiz",
-      discussion_topic: "Discussion",
-      external_tool: "External tool",
-      media_recording: "Media recording",
-      on_paper: "On paper",
-      none: "No submission",
-      not_graded: "Not graded",
-    };
+    const labels = tr.assignments.submissionTypes as Record<string, string>;
     return types
       .map(
         (t) =>
@@ -313,10 +334,10 @@
           submission: data.submission ?? clicked.submission,
         };
       } else {
-        toast.error("Could not load full assignment details.");
+        toast.error(tr.assignments.detailsLoadFailed);
       }
     } catch (err) {
-      toast.error(formatError(err, "Failed to load assignment details"));
+      toast.error(formatError(err, tr.assignments.detailsLoadError));
     } finally {
       loadingDetail = false;
     }
@@ -384,7 +405,7 @@
       class="list"
       aria-busy="true"
       role="status"
-      aria-label="Loading assignments"
+      aria-label={tr.assignments.loading}
     >
       {#each [0, 1, 2, 3, 4] as idx (idx)}
         <div class="card-skeleton" aria-hidden="true">
@@ -399,13 +420,13 @@
   {:else if loadFailed && assignments === null}
     <div class="state-message">
       <button class="retry-btn" onclick={load} disabled={loading}>
-        Try again
+        {tr.assignments.tryAgain}
       </button>
     </div>
   {:else}
     {#if assignments && assignments.length === 0}
       <div class="state-message">
-        <p>No assignments found for this course.</p>
+        <p>{tr.assignments.noAssignments}</p>
       </div>
     {:else if assignments}
       <ul class="list" aria-busy={refreshing}>
@@ -424,12 +445,12 @@
               <div class="card-main">
                 <h2 class="card-name">{card.assignment.name}</h2>
                 <div class="card-meta">
-                  <span class="meta-item">Due: {card.due}</span>
+                  <span class="meta-item">{interpolate(tr.assignments.dueOn, { date: card.due })}</span>
                 </div>
               </div>
               <div class="card-right">
                 {#if card.assignment.submission?.score != null}
-                  <span class="score-inline" aria-label="Score">
+                  <span class="score-inline" aria-label={tr.assignments.score}>
                     {formatNumber(card.assignment.submission.score)} / {formatNumber(
                       card.assignment.points_possible ?? 0,
                     )}
@@ -481,7 +502,7 @@
         <button
           class="close-btn"
           onclick={closeDetail}
-          aria-label="Close details"
+          aria-label={tr.assignments.closeDetails}
         >
           ✕
         </button>
@@ -490,50 +511,50 @@
       <div class="detail-body">
         {#if detailSummary.score}
           <div class="score-card">
-            <span class="score-label">Your score</span>
+            <span class="score-label">{tr.assignments.yourScore}</span>
             <div class="score-value">{detailSummary.score.text}</div>
           </div>
         {/if}
 
         <dl class="summary-grid">
           <div class="summary-item">
-            <dt>Due</dt>
+            <dt>{tr.assignments.due}</dt>
             <dd>{detailSummary.due}</dd>
           </div>
           {#if detailSummary.points}
             <div class="summary-item">
-              <dt>Points</dt>
+              <dt>{tr.assignments.points}</dt>
               <dd>{detailSummary.points}</dd>
             </div>
           {/if}
           {#if detailSummary.submittedAt}
             <div class="summary-item">
-              <dt>Submitted</dt>
+              <dt>{tr.assignments.submitted}</dt>
               <dd>{detailSummary.submittedAt}</dd>
             </div>
           {/if}
           {#if detailSummary.submissionTypes}
             <div class="summary-item">
-              <dt>Submission</dt>
+              <dt>{tr.assignments.submission}</dt>
               <dd>{detailSummary.submissionTypes}</dd>
             </div>
           {/if}
           {#if detailSummary.extensions}
             <div class="summary-item">
-              <dt>Accepted files</dt>
+              <dt>{tr.assignments.acceptedFiles}</dt>
               <dd>{detailSummary.extensions}</dd>
             </div>
           {/if}
         </dl>
 
         <div class="description-section">
-          <h3 class="section-label">Summary</h3>
+          <h3 class="section-label">{tr.assignments.summary}</h3>
           {#if loadingDetail && !detailSummary.description}
             <div
               class="flex flex-col gap-2 py-1"
               aria-busy="true"
               role="status"
-              aria-label="Loading description"
+              aria-label={tr.assignments.loadingDescription}
             >
               <Skeleton class="h-3 w-full" />
               <Skeleton class="h-3 w-[88%]" />
@@ -542,7 +563,7 @@
           {:else if detailSummary.description}
             <p class="detail-description">{detailSummary.description}</p>
           {:else}
-            <p class="detail-description muted">No description available.</p>
+            <p class="detail-description muted">{tr.assignments.noDescription}</p>
           {/if}
         </div>
       </div>
@@ -554,7 +575,7 @@
           onclick={() => openExternalURL(detailSummary.assignment.html_url)}
         >
           <SquareTopDownLinear size={15} />
-          Open in Canvas
+          {tr.assignments.openInCanvas}
         </button>
       </footer>
     </div>
@@ -610,7 +631,7 @@
           disabled={exporting || loading || refreshing}
         >
           <FileRightLinear size={16} aria-hidden="true" />
-          <span>{exporting ? "Exporting…" : "Export XLSX"}</span>
+          <span>{exporting ? tr.assignments.exporting : tr.assignments.exportXlsx}</span>
         </button>
       </div>
     </footer>

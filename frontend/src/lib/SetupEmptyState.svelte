@@ -1,5 +1,7 @@
 <script lang="ts">
   import { LinkRoundLinear } from "@icons-d2/svelte";
+  import { getLocale, translations } from "./i18n/index.svelte.ts";
+
   type Section = "courses" | "inbox" | "calendar";
 
   let {
@@ -10,25 +12,9 @@
     onConfigure?: () => void;
   } = $props();
 
-  const messages: Record<Section, { title: string; description: string }> = {
-    courses: {
-      title: "Connect Canvas to see your courses.",
-      description:
-        "Your courses and assignments will appear here once a Canvas connection is set up.",
-    },
-    inbox: {
-      title: "Connect Canvas to open your inbox.",
-      description:
-        "Set up your account to see announcements, grades, and upcoming work from Canvas.",
-    },
-    calendar: {
-      title: "Connect Canvas to see your calendar.",
-      description:
-        "Your upcoming course events will appear here after you connect your Canvas account.",
-    },
-  };
+  const tr = $derived(translations[getLocale()]);
 
-  let message = $derived(messages[section]);
+  let message = $derived(tr.setupEmptyState[section]);
 </script>
 
 <section class="setup-state" aria-labelledby="setup-title">
@@ -39,7 +25,7 @@
     <h1 id="setup-title">{message.title}</h1>
     <p>{message.description}</p>
     <button class="setup-action" type="button" onclick={onConfigure}>
-      Configure Canvas
+      {tr.setupEmptyState.configureCanvas}
     </button>
   </div>
 </section>

@@ -6,6 +6,9 @@
   import type { Course } from "../../bindings/github.com/JacobEscoto/lazycanvas/internal/canvas/models";
   import RefreshButton from "./RefreshButton.svelte";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
+  import { getLocale, interpolate, translations } from "./i18n/index.svelte.ts";
+
+  const tr = $derived(translations[getLocale()]);
 
   let {
     onSelectCourse,
@@ -40,7 +43,7 @@
       courses = loaded;
     } catch (err) {
       loadFailed = true;
-      toast.error(formatError(err, "Failed to load courses"));
+      toast.error(formatError(err, tr.coursesList.loadFailed));
     } finally {
       loading = false;
     }
@@ -59,7 +62,7 @@
       );
       loadFailed = false;
     } catch (err) {
-      toast.error(formatError(err, "Failed to refresh courses"));
+      toast.error(formatError(err, tr.coursesList.refreshFailed));
     } finally {
       refreshing = false;
     }
@@ -98,7 +101,7 @@
 <section class="courses-list">
   <header class="list-header">
     <div class="list-title-wrapper">
-      <h2 class="list-title">Courses</h2>
+      <h2 class="list-title">{tr.coursesList.title}</h2>
     </div>
     <RefreshButton
       onRefresh={handleRefresh}
@@ -112,7 +115,7 @@
       class="list"
       aria-busy="true"
       role="status"
-      aria-label="Loading courses"
+      aria-label={tr.coursesList.loading}
     >
       {#each [0, 1, 2, 3] as idx (idx)}
         <div class="course-skeleton" aria-hidden="true">
@@ -127,13 +130,13 @@
   {:else if loadFailed && courses === null}
     <div class="state-message">
       <button class="retry-btn" onclick={load} disabled={loading}>
-        Try again
+        {tr.coursesList.tryAgain}
       </button>
     </div>
   {:else}
     {#if courses && courses.length === 0}
       <div class="state-message">
-        <p>No courses found right now.</p>
+        <p>{tr.coursesList.empty}</p>
       </div>
     {:else if courses}
       <div class="list" aria-busy={refreshing}>
@@ -143,8 +146,13 @@
             onclick={() => select(course)}
             style="--course-color: {banner}"
             aria-label={code
-              ? `Open ${course.name}, ${code}`
-              : `Open ${course.name}`}
+              ? interpolate(tr.coursesList.openCourseWithCode, {
+                  name: course.name,
+                  code,
+                })
+              : interpolate(tr.coursesList.openCourse, {
+                  name: course.name,
+                })}
           >
             <span class="course-mark" aria-hidden="true"></span>
             <span class="course-copy">
